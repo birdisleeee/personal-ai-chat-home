@@ -6,8 +6,8 @@
 
 - [可直接使用的聊天页面模板](templates/chat-layout/README.md)：先打开现成 HTML，再按手册构建真实功能。
 
-- [项目说明](README.md)：范围、阅读方式、示例运行与发布状态。
-- [中文项目介绍](README.zh.md)：个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端与AI陪伴。
+- [中文项目首页](README.md)：个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端与AI陪伴。
+- [English introduction](README.en.md)：scope, template, handbook, examples and license.
 - [搭建路线](docs/00-start.md)：从文字聊天逐步扩展。
 - [模块地图](docs/01-architecture.md)：界面、数据与 Agent 的职责。
 - [消息模型](docs/02-messages.md)：ID、排序、回合、片段、去重与状态。
