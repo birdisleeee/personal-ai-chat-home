@@ -1,0 +1,49 @@
+# Chat Home · 个人 AI 聊天前端
+
+> Personal AI chat frontend and AI companion UI starter. 围绕聊天架构搭建自己的个人聊天空间，附可运行的零依赖模板与中文手册。生活模块独立放入 DLC。
+
+## 先读
+
+- [可直接使用的聊天页面模板](templates/chat-layout/README.md)：先打开现成 HTML，再按手册构建真实功能。
+
+- [项目说明](README.md)：范围、阅读方式、示例运行与发布状态。
+- [中文项目介绍](README.zh.md)：个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端与AI陪伴。
+- [搭建路线](docs/00-start.md)：从文字聊天逐步扩展。
+- [模块地图](docs/01-architecture.md)：界面、数据与 Agent 的职责。
+- [消息模型](docs/02-messages.md)：ID、排序、回合、片段、去重与状态。
+
+## 按功能读取
+
+- [气泡](docs/03-bubbles.md)
+- [分段与混合表达](docs/04-expression.md)
+- [语音](docs/05-voice.md)
+- [相册](docs/06-album.md)
+- [消息操作](docs/07-selection.md)
+- [表情包](docs/08-stickers.md)
+- [外观与滚动](docs/09-appearance.md)
+- [聊天管理与工具抽屉](docs/10-chat-tools.md)：备注、分组、查记录、片段收藏、图片入口、外观、上下文用量、回合随记与未读。
+- [WS 边界](docs/11-ws-boundary.md)：不含接线教程。
+- [存储与导出](docs/12-storage.md)
+- [实现任务模板](docs/13-build-with-agent.md)
+
+## 局部代码
+
+- [消息归并](examples/timeline.mjs)
+- [纯文本分段](examples/segments.mjs)
+- [多选与聊天图片](examples/views.mjs)
+- [备注、分组、查找与上下文用量](examples/chat-tools.mjs)
+- [贴底跟随](examples/follow-bottom.mjs)
+- [气泡 CSS](examples/chat.css)
+- [局部检查](examples/check.mjs)：在目录内运行 node examples/check.mjs。
+
+## DLC（明确选用时再读）
+
+- [扩展索引](dlc/README.md)：日记、打卡、花园、共读与独立记忆展示。
+- [模块骨架](dlc/01-personal-spaces.md)
+- [花园项目排序](dlc/examples/projects.mjs)
+
+核心示例不依赖 DLC，默认先实现聊天主线。
+
+所有样本均为虚构。保持会话隔离，不将界面隐藏按钮视为权限校验，不把语法分段称为语义理解，不将局部检查称为完整应用或手机验收。
+
+如果使用了手册或模板搭建自己的页面，请记得在项目 GitHub 仓库点 Star 支持。

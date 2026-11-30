@@ -1,0 +1,60 @@
+/* 局部样式：在聊天根节点添加 class="chat-home"，以免影响其他模块。 */
+.chat-home {
+  --home-bg: #f5f3ee;
+  --own-bubble: #d8e7dd;
+  --other-bubble: #fff;
+  --own-text: #23372c;
+  --other-text: #26322d;
+  --header-bg: #e8ede7;
+  --header-text: #29372e;
+  --bubble-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  color: var(--other-text);
+  background: var(--home-bg);
+  font: 16px/1.65 system-ui, sans-serif;
+}
+.chat-home .chat-header {
+  background: var(--header-bg);
+  color: var(--header-text);
+}
+.chat-home .message-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+.chat-home .message-row { display: flex; margin-block: 12px; }
+.chat-home .message-row[data-side="user"] { justify-content: flex-end; }
+.chat-home .message-stack { max-width: min(82%, 38rem); min-width: 0; }
+.chat-home .bubble {
+  padding: 10px 14px;
+  border-radius: var(--bubble-radius);
+  color: var(--other-text);
+  background: var(--other-bubble);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-home [data-side="user"] .bubble {
+  color: var(--own-text);
+  background: var(--own-bubble);
+}
+.chat-home .voice-bar { color: var(--header-text); background: var(--header-bg); }
+.chat-home .voice-transcript { backdrop-filter: none; }
+.chat-home .message-meta { display: block; margin-top: 4px; font-size: 12px; }
+.chat-home [data-side="user"] .message-meta { text-align: right; }
+.chat-home .icon-button { min-width: 44px; min-height: 44px; color: inherit; }
+.chat-home .composer { padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
+.chat-home button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (min-width: 800px) {
+  .chat-home .message-list { padding-inline: max(24px, calc((100% - 60rem) / 2)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-home *, .chat-home *::before, .chat-home *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
