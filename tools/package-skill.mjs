@@ -1,0 +1,57 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const skillRoot = path.join(root, 'skills/chat-home-builder');
+const targetRoot = path.join(skillRoot, 'assets/starter');
+const mode = process.argv[2] || '--check';
+assert(['--write', '--check'].includes(mode), 'use --write or --check');
+const entries = new Map();
+function add(sourcePath, destinationPath = sourcePath) {
+  const full = path.join(root, sourcePath);
+  assert(fs.lstatSync(full).isFile() && !fs.lstatSync(full).isSymbolicLink(), sourcePath);
+  entries.set(destinationPath, fs.readFileSync(full));
+}
+function tree(relative) {
+  for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
+    assert(!entry.isSymbolicLink(), 'no symlink in source');
+    const next = relative + '/' + entry.name;
+    if (entry.isDirectory()) tree(next); else add(next);
+  }
+}
+for (const name of ['LICENSE', '.gitattributes', '.gitignore', 'AGENTS.md', 'AGENT_GUIDE.md', 'BUILDING.md', 'BUILD_STATUS.md']) add(name);
+add('build-state.example.json', 'build-state.json');
+for (const name of ['docs', 'examples', 'contracts', 'templates/chat-layout', 'dlc']) tree(name);
+add('tools/check-reference.mjs');
+entries.set('README.md', Buffer.from(`# 你的 Chat Home 项目\n\n这是离线创建的聊天搭建工具包，包含可运行布局、逻辑参考、契约和实施说明。\n\n先读 [AGENT_GUIDE.md](AGENT_GUIDE.md)、[BUILDING.md](BUILDING.md) 与 [当前范围](BUILD_STATUS.md)。\n\n运行参考检查：\n\n\`\`\`sh\nnode tools/check-reference.mjs\nnode templates/chat-layout/serve.mjs\n\`\`\`\n\n布局数据保存在内存；持久应用与真实 Agent 仍需按阶段实现。把实际进度写入 build-state.json，不继承原项目的验收。\n\n来源为 Chat Home，保留 [MIT License](LICENSE)。\n`));
+entries.set('llms.txt', Buffer.from('# Chat Home 项目入口\n\n- [Agent实施说明](AGENT_GUIDE.md)\n- [搭建手册](BUILDING.md)\n- [当前范围](BUILD_STATUS.md)\n- [契约](contracts/README.md)\n- [模块地图](docs/01-architecture.md)\n- [消息模型](docs/02-messages.md)\n- [模块任务模板](docs/13-build-with-agent.md)\n'));
+const files = [...entries].map(([name, bytes]) => ({ path: name, bytes: bytes.length,
+  sha256: createHash('sha256').update(bytes).digest('hex') })).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+const manifest = JSON.stringify({ formatVersion: 1, contentVersion: '0.2.0', files }, null, 2) + '\n';
+const expected = new Set(files.map(file => file.path));
+function actualTree(dir, prefix = '') {
+  if (!fs.existsSync(dir)) return [];
+  assert(!fs.lstatSync(dir).isSymbolicLink(), 'no symlink in bundle');
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    assert(!entry.isSymbolicLink(), 'no symlink in bundle');
+    const relative = prefix + entry.name;
+    return entry.isDirectory() ? actualTree(path.join(dir, entry.name), relative + '/') : [relative];
+  });
+}
+for (const actual of actualTree(targetRoot)) assert(expected.has(actual), 'unexpected bundled file: ' + actual);
+if (mode === '--write') {
+  for (const [name, bytes] of entries) {
+    const target = path.join(targetRoot, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, bytes);
+  }
+  fs.writeFileSync(path.join(skillRoot, 'assets/starter-manifest.json'), manifest);
+} else {
+  assert.deepEqual(actualTree(targetRoot).sort(), [...expected].sort(), 'bundle file list differs');
+  for (const [name, bytes] of entries) assert(fs.readFileSync(path.join(targetRoot, name)).equals(bytes), 'bundle differs: ' + name);
+  assert.equal(fs.readFileSync(path.join(skillRoot, 'assets/starter-manifest.json'), 'utf8'), manifest, 'manifest differs');
+}
+console.log(JSON.stringify({ status: mode === '--write' ? 'skill-resources-synchronized' : 'skill-resources-match', files: files.length }));

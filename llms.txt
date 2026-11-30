@@ -4,6 +4,13 @@
 
 ## 先读
 
+- [Agent自动入口](AGENTS.md)：阶段阅读顺序与完成度记录。
+- [Agent实施说明](AGENT_GUIDE.md)：怎样从布局推进到持久应用与真实接入。
+- [人用搭建手册](BUILDING.md)：创建项目、安装搭建skill和运行逻辑参考。
+- [当前范围](BUILD_STATUS.md)：已提供与尚需实现的能力。
+- [搭建skill](skills/chat-home-builder/SKILL.md)：可独立携带资料的编码技能。
+- [契约与回放](contracts/README.md)：统一数据、状态、端口与预期结果。
+
 - [可直接使用的聊天页面模板](templates/chat-layout/README.md)：先打开现成 HTML，再按手册构建真实功能。
 
 - [中文项目首页](README.md)：个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端与AI陪伴。

@@ -12,6 +12,26 @@
 
 项目提供可运行的界面模板、局部算法与架构手册。身份认证、可靠消息服务、长期存储、真实 ASR／TTS 和 Agent 接线需要在自己的应用中实现；WebSocket 章节只介绍边界。示例使用原生 JavaScript 和 CSS，方便迁移到自己的框架。
 
+## 让编码 Agent 按步骤搭建
+
+现在将搭建手册、Agent 实施说明和搭建 skill 放在同一个项目中：
+
+- [BUILDING.md](BUILDING.md)：给人的完整搭建路线、创建命令与完成标准。
+- [AGENT_GUIDE.md](AGENT_GUIDE.md)：告诉 Agent 各阶段读什么、写什么、怎样验证和接续。
+- [chat-home-builder skill](skills/chat-home-builder/SKILL.md)：自带离线资料与空目录创建器，复制整个技能目录后仍可独立使用。
+- [契约与逻辑回放](contracts/README.md)：共同的数据约定、应用端口与固定事件的预期结果。
+- [BUILD_STATUS.md](BUILD_STATUS.md)：明确模板、逻辑参考、持久应用和真实接入的完成度。
+
+克隆本仓库后，可以先创建自己的项目：
+
+```sh
+node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
+cd ../my-chat-home
+node tools/check-reference.mjs
+```
+
+这能直接运行模板与逻辑参考。Agent 再依据实施说明完成自己的持久聊天和真实接入；不能把一组参考检查当作整套应用已经开箱接通。
+
 如果这份手册或模板帮你搭起了自己的聊天页面，请记得在 [GitHub](https://github.com/birdisleeee/personal-ai-chat-home) 点一个 **Star**，支持后续维护。
 
 <img src="assets/chat-template.png" width="320" alt="使用虚构数据的手机聊天页面模板预览">
@@ -68,7 +88,7 @@ node examples/check.mjs
 
 文档默认个人私用、同一账号管理多个聊天。多人共享、多账号和公开社区需要额外设计数据隔离与权限。
 
-供工具读取的精简索引见 [llms.txt](llms.txt)。
+供工具读取的精简索引见 [llms.txt](llms.txt)，自动读取的仓库入口为 [AGENTS.md](AGENTS.md)。
 
 ## 检索词
 

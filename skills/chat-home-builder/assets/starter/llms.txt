@@ -1,0 +1,9 @@
+# Chat Home 项目入口
+
+- [Agent实施说明](AGENT_GUIDE.md)
+- [搭建手册](BUILDING.md)
+- [当前范围](BUILD_STATUS.md)
+- [契约](contracts/README.md)
+- [模块地图](docs/01-architecture.md)
+- [消息模型](docs/02-messages.md)
+- [模块任务模板](docs/13-build-with-agent.md)

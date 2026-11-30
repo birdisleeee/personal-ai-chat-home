@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <title>聊天页面模板</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="chat-app" id="chat-app" data-view="list">
+    <section class="conversation-screen" aria-label="聊天列表">
+      <div class="conversation-scroll">
+        <header class="list-header">
+          <span class="header-spacer" aria-hidden="true"></span>
+          <h1>聊天列表</h1>
+          <button class="circle-button" id="add-conversation" type="button" aria-label="新建会话">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </header>
+
+        <nav class="group-tabs" aria-label="会话分组">
+          <button class="group-tab is-active" type="button" data-group="chat">聊天</button>
+          <button class="group-tab" type="button" data-group="group">分组</button>
+          <button class="group-tab" type="button" data-group="friends">朋友</button>
+          <button class="group-tab" type="button" data-group="all">ALL</button>
+        </nav>
+
+        <div class="conversation-card" id="conversation-card" aria-live="polite"></div>
+      </div>
+
+      <nav class="bottom-nav" aria-label="主导航">
+        <div class="bottom-nav-inner">
+          <button class="bottom-nav-item" type="button" aria-label="首页" disabled title="可选 DLC 入口">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20H4z"/><path d="M9.5 20v-5h5v5"/></svg>
+            <span>首页</span>
+          </button>
+          <button class="bottom-nav-item is-active" type="button" aria-label="聊天">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14v9H9l-4 3z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
+            <span>聊天</span>
+          </button>
+          <button class="bottom-nav-item" type="button" aria-label="我的" disabled title="可选扩展入口">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
+            <span>我的</span>
+          </button>
+        </div>
+      </nav>
+    </section>
+
+    <section class="detail-screen" aria-label="会话详情" inert>
+      <header class="detail-header-shell">
+        <div class="detail-header">
+          <button class="avatar-cluster" id="back-to-list" type="button" aria-label="返回聊天列表">
+            <span class="avatar avatar-back">我</span>
+            <span class="avatar avatar-front">B</span>
+          </button>
+          <div class="contact-copy">
+            <h2 id="contact-name">会话名称</h2>
+            <p id="contact-status">本地布局演示</p>
+          </div>
+          <button class="menu-button" id="open-menu" type="button" aria-label="打开会话菜单">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </header>
+
+      <div class="message-stage" id="message-stage">
+        <div class="template-conversation" id="template-conversation" aria-label="聊天消息"></div>
+        <div class="empty-chat" id="empty-chat" hidden><p>这个会话还没有消息</p><small>可以发送一条本地演示消息</small></div>
+      </div>
+
+      <form class="composer" id="composer">
+        <button class="composer-icon" type="button" aria-label="切换输入模式" data-action="voice">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="3"/><path d="M7 10v4M10 9v6M13 10v4M16 9v6"/></svg>
+        </button>
+        <label class="composer-field">
+          <span class="sr-only">消息</span>
+          <input id="message-input" name="message" autocomplete="off" placeholder="写点什么…">
+        </label>
+        <button class="composer-icon" type="button" aria-label="添加附件" data-action="attachment">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button class="send-button" type="submit" aria-label="发送消息">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+
+      <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+      <aside class="conversation-drawer" id="conversation-drawer" aria-label="会话菜单" aria-hidden="true" role="dialog" aria-modal="true" inert>
+        <h3>会话菜单</h3>
+        <button id="close-menu" type="button">关闭菜单</button>
+        <button type="button" data-action="search">查找聊天记录</button>
+        <button type="button" data-action="gallery">聊天图片</button>
+        <button type="button" data-action="saved-slips">片段收藏</button>
+        <button type="button" data-action="appearance">当前聊天外观</button>
+        <p class="template-status" id="template-status" role="status">本地界面演示，刷新后重置。</p>
+        <p class="template-credit">如果用这个模板搭建了自己的聊天页面，请记得在项目 GitHub 仓库点一个 Star。</p>
+        <a id="project-star-link" class="project-star-link" hidden target="_blank" rel="noopener noreferrer">去 GitHub 点 Star</a>
+      </aside>
+    </section>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>

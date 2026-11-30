@@ -1,0 +1,4 @@
+interface:
+  display_name: "Chat Home 搭建助手"
+  short_description: "从随包模板、契约和手册逐阶段搭建可验证的个人 AI 聊天前端"
+  default_prompt: "使用 $chat-home-builder，按随包实施说明搭建我的个人 AI 聊天前端，逐阶段验证并记录真实完成范围。"

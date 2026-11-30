@@ -30,6 +30,18 @@ The template is a working **local UI demo**. Authentication, durable delivery, p
 
 The detailed handbook is currently in Chinese. The JavaScript examples use neutral identifiers and can be adapted independently.
 
+## Build with a coding Agent
+
+The [build manual](BUILDING.md), [Agent implementation guide](AGENT_GUIDE.md), [contracts and replay cases](contracts/README.md) and [portable chat-home-builder skill](skills/chat-home-builder/SKILL.md) form one build kit. The skill bundles its reference material and creates a project without network access or external dependencies.
+
+```sh
+node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
+cd ../my-chat-home
+node tools/check-reference.mjs
+```
+
+The starter runs the layout and reference logic. The Agent then implements durable input acceptance, history, ordered delivery and your selected media features in stages. [BUILD_STATUS.md](BUILD_STATUS.md) separates shipped examples from application services and real Agent integration that still need implementation.
+
 ## Try the template
 
 ```sh

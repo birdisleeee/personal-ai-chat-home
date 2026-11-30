@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "cases": [
+    {
+      "name": "ordered-mixed-reply-and-chat-isolation",
+      "conversations": ["chat-a", "chat-b"],
+      "messages": {
+        "text": { "id": "a1", "conversationId": "chat-a", "serverSeq": 1, "turnId": "turn-a", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "第一条示例文字。" } },
+        "sticker": { "id": "a2", "conversationId": "chat-a", "serverSeq": 2, "turnId": "turn-a", "partIndex": 1, "role": "agent", "kind": "sticker", "payload": { "assetId": "sticker-demo" } },
+        "voice": { "id": "a3", "conversationId": "chat-a", "serverSeq": 3, "turnId": "turn-a", "partIndex": 2, "role": "agent", "kind": "voice", "payload": { "assetId": "voice-demo", "durationMs": 1200, "transcript": { "status": "ready", "text": "这是一段已有语音转写。" } } },
+        "other": { "id": "b1", "conversationId": "chat-b", "serverSeq": 1, "turnId": "turn-b", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "另一聊天的独立消息。" } }
+      },
+      "steps": [
+        { "target": "chat-a", "message": "voice", "accepted": true },
+        { "target": "chat-a", "message": "text", "accepted": true },
+        { "target": "chat-b", "message": "other", "accepted": true },
+        { "target": "chat-a", "message": "sticker", "accepted": true },
+        { "target": "chat-a", "message": "sticker", "accepted": false }
+      ],
+      "expected": { "chat-a": ["a1", "a2", "a3"], "chat-b": ["b1"] },
+      "copy": { "conversationId": "chat-a", "ids": ["b1", "a3", "a1"], "text": "第一条示例文字。\n\n这是一段已有语音转写。" }
+    },
+    {
+      "name": "rejected-events-do-not-corrupt-history",
+      "conversations": ["chat-a"],
+      "messages": {
+        "base": { "id": "a1", "conversationId": "chat-a", "serverSeq": 1, "turnId": "turn-a", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "原始消息。" } },
+        "conflict": { "id": "a1", "conversationId": "chat-a", "serverSeq": 1, "turnId": "turn-a", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "不允许覆盖。" } },
+        "sequence": { "id": "a2", "conversationId": "chat-a", "serverSeq": 1, "turnId": "turn-a", "partIndex": 1, "role": "agent", "kind": "text", "payload": { "text": "重复历史序号。" } },
+        "part": { "id": "a3", "conversationId": "chat-a", "serverSeq": 3, "turnId": "turn-a", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "重复片段位置。" } },
+        "scope": { "id": "b1", "conversationId": "chat-b", "serverSeq": 1, "turnId": "turn-b", "partIndex": 0, "role": "agent", "kind": "text", "payload": { "text": "属于另一个聊天。" } },
+        "media": { "id": "a4", "conversationId": "chat-a", "serverSeq": 4, "turnId": "turn-a", "partIndex": 4, "role": "agent", "kind": "voice", "payload": {} }
+      },
+      "steps": [
+        { "target": "chat-a", "message": "base", "accepted": true },
+        { "target": "chat-a", "message": "conflict", "error": "message conflict" },
+        { "target": "chat-a", "message": "sequence", "error": "sequence conflict" },
+        { "target": "chat-a", "message": "part", "error": "part conflict" },
+        { "target": "chat-a", "message": "scope", "error": "wrong conversation" },
+        { "target": "chat-a", "message": "media", "error": "CONTRACT_ASSET" }
+      ],
+      "expected": { "chat-a": ["a1"] }
+    }
+  ]
+}

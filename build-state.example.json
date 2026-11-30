@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "targetProfile": "layout-and-reference",
+  "stage": "M0",
+  "phases": {
+    "M0": { "status": "not-verified-in-this-workspace", "evidence": [] },
+    "M1": { "status": "pending", "evidence": [] },
+    "M2": { "status": "not-implemented", "evidence": [] },
+    "M3": { "status": "not-implemented", "evidence": [] },
+    "M4": { "status": "not-implemented", "evidence": [] },
+    "M5": { "status": "not-connected", "evidence": [] }
+  },
+  "selectedModules": ["chat-core"],
+  "gaps": ["durable-input-service", "persistent-history", "media-service", "own-agent-adapter"],
+  "nextAction": "Read AGENT_GUIDE.md and run the reference checks before implementing application services."
+}
