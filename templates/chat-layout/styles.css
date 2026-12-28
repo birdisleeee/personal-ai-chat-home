@@ -211,10 +211,10 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* 开源模板的状态、键盘操作与长文字适配。 */
 .conversation-drawer { overflow-y: auto; }
 .conversation-drawer [hidden] { display: none; }
-.template-status, .template-credit { font: 13px/1.7 system-ui, sans-serif; }
+.template-status { font: 13px/1.7 system-ui, sans-serif; }
 .template-status { color: var(--color-muted); }
-.template-credit { margin-top: 24px; }
-.project-star-link { display: inline-block; color: var(--color-text); }
+
+
 .message-bubble { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
 button:disabled { cursor: default; opacity: .45; }

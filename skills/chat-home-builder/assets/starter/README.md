@@ -12,6 +12,6 @@ node tools/check-reference.mjs
 node frontend/serve.mjs
 ```
 
-默认示例回复由本地规则生成，记录仅在浏览器保存。服务端持久受理与真实 Agent 需要单独验证。把实际进度写入 build-state.json，不继承原项目的验收。
+默认示例回复由本地规则生成。使用设置选择 API、Webhook 或 Ollama。另附[安卓工程](android/README.md)。真实 Agent 收发与跨设备历史需要单独验证。把实际进度写入 build-state.json，不继承原项目的验收。
 
 来源为 Chat Home，保留 [MIT License](LICENSE)。

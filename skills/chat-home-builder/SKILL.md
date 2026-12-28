@@ -1,6 +1,6 @@
 ---
 name: chat-home-builder
-description: Build a personal AI chat frontend from the bundled standalone Chat Home frontend, contracts and implementation guide; use for phased chat construction or adapting its message and media logic to an existing app.
+description: Build a personal AI chat frontend using the bundled Chat Home frontend, Android client, Node.js backend, API and webhook settings, contracts and implementation guide. Use for phased chat construction or adapting its message and media logic to an existing app.
 ---
 
 # Chat Home Builder
@@ -8,6 +8,8 @@ description: Build a personal AI chat frontend from the bundled standalone Chat 
 把聊天模板与参考逻辑变成用户自己的应用。随包 [实施说明](assets/starter/AGENT_GUIDE.md)、[搭建手册](assets/starter/BUILDING.md)、[完成范围](assets/starter/BUILD_STATUS.md) 和 [契约](assets/starter/contracts/README.md) 是工作依据；不需要访问原仓库或私人项目。
 
 ## 选择方式
+
+- 需要开箱使用时，从[设置和接入](assets/starter/frontend/README.md)或[安卓构建](assets/starter/android/README.md)开始。沿用灰白原模板的双头像、抽屉和输入条，验证逐段暂存与点 ✓ 发出。先用本机模式，选定 API、Webhook 或 Ollama 后再验实际收发。安卓验证同步响应和相册保存，电脑验证重启后回调。兴趣花园默认手动记录，定时仅在用户开启后运行。
 
 - 只需现成页面时，直接复制 [独立前端](assets/starter/frontend/README.md) 所在目录及许可证。按说明验证本机存储，已有接口时按需换回复来源。
 - 新项目：使用本 skill 的 `scripts/create-project.mjs` 输出到新的空目录。

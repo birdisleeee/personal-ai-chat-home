@@ -1,73 +1,17 @@
-[中文](README.md) | [English](README.en.md)
+[中文](README.md) | English
 
-# Chat Home · Personal AI Chat Frontend & Companion UI
+# Chat Home · Personal AI chat frontend and companion UI
 
-**[Download one HTML file](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home.html)** · **[Download editable frontend ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home-frontend.zip)** · [Build manual](BUILDING.md) · [Agent guide](AGENT_GUIDE.md)
+Build a chat space for your own model or agent. The interface is in Chinese. No provider subscription or key is included.
 
-Open the HTML in a browser or unzip the frontend and open `index.html`. No package installation or build step. Try sending `分段` to see a local reply with two text bubbles and a sticker. Reload to check that your browser retains the conversation.
+[Android APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.apk) · [Windows x64 portable](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-Windows-x64.zip) · [Desktop client and server source](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-frontend.zip) · [Standalone offline HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.html)
 
-<img src="assets/chat-home.png" width="300" alt="Mobile Chat Home frontend showing an example conversation">
+Install the APK on Android 10+ with an up-to-date WebView, or extract the Windows package and double-click `start.cmd`. For other desktops, run `node frontend/serve.mjs` with Node 22.13+ from the repository and open the printed loopback address.
 
-The [standalone frontend](frontend/README.md) saves conversations, drafts, groups, favorite messages and themes in this browser. Search and jump to a message, select and copy text, browse photos, add custom stickers or record and play audio. Recording needs a compatible browser and microphone permission. The default replies are scripted offline examples. Media stays local.
+Tap **设置** in the upper-right menu. Choose a Chat Completions compatible endpoint, a synchronous JSON webhook or Ollama. Enter the full request URL, model where applicable and optional bearer token. Save and reopen settings to test. Desktop also supports authenticated callbacks. Local demo replies are fixed. The HTML file works offline without a server.
 
-## Use your own text service
+Chat history and drafts stay on the device. Search, bookmark, select, export a chat image, adjust bubble colors and wallpaper, or record local audio. Tap → to stage each bubble. With an empty input, tap ✓ to send one combined request. Tap a pending bubble to edit or remove it. Sending an image to a vision endpoint requires a separate action. The optional interest garden outside the conversation list card stores notes locally. Daily exploration sends only the topic and a prompt. Desktop scheduling needs the local service running. Android background jobs can run late.
 
-From the repository root with Node.js 22+, run `node frontend/serve.mjs` and open the printed loopback address. For a compatible non-streaming chat completions endpoint, set `CHAT_ENDPOINT` to its full URL, `CHAT_MODEL` to your model name and optionally `CHAT_KEY` in the server environment. Restart and reload. The server sends the last 20 text messages in the current conversation, including the new one. Keep credentials out of browser code. This server is for personal loopback use.
+Read the [protocol guide](frontend/README.md), [Android build notes](android/README.md), [handbook](BUILDING.md), [agent instructions](AGENT_GUIDE.md) and [builder skill](skills/chat-home-builder/SKILL.md). These guides are in Chinese.
 
-Alternatively, implement `window.ChatHomeConfig.reply` in [config.js](frontend/config.js) for your own app. The [frontend guide](frontend/README.md) includes callback examples. Local, model and custom modes have separate browser stores. Change the storage name when switching services within a mode. Browser data can be cleared and is not synced.
-
-## Build with a coding Agent
-
-```sh
-node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
-cd ../my-chat-home
-node frontend/check.mjs
-node tools/check-reference.mjs
-node frontend/serve.mjs
-```
-
-The [portable skill](skills/chat-home-builder/SKILL.md) bundles the frontend, [contracts](contracts/README.md), examples and Chinese handbook. See [scope](BUILD_STATUS.md) for the distinction between local features and server-side delivery, authentication, media services and Agent integration. The [minimal layout template](templates/chat-layout/README.md) is also available separately. It keeps messages in memory until reload. Optional [DLC](dlc/README.md) is independent of the chat frontend.
-
-If you use this project, please [give it a Star on GitHub](https://github.com/birdisleeee/personal-ai-chat-home).
-
-## Read the architecture handbook
-
-Start with [the build sequence](docs/00-start.md), [the chat architecture](docs/01-architecture.md) and [the message model](docs/02-messages.md).
-
-| Build next | Guide | Example |
-| --- | --- | --- |
-| Chat bubbles and mobile layout | [Bubbles](docs/03-bubbles.md) | [CSS](examples/chat.css) |
-| Ordered and mixed-media replies | [Expression and segmentation](docs/04-expression.md) | [Plain-text fallback](examples/segments.mjs) |
-| Recording, playback and transcripts | [Voice](docs/05-voice.md) | Code in the guide |
-| Chat images and private assets | [Images and albums](docs/06-album.md) | [View projections](examples/views.mjs) |
-| Long press, copy and multi-select | [Message actions](docs/07-selection.md) | [Selected text](examples/views.mjs) |
-| Sticker catalogs and meaning | [Stickers](docs/08-stickers.md) | Code in the guide |
-| Themes and reading position | [Appearance and scrolling](docs/09-appearance.md) | [Bottom following](examples/follow-bottom.mjs) |
-| Groups, search, saved slips and context usage | [Chat tools](docs/10-chat-tools.md) | [Tool examples](examples/chat-tools.mjs) |
-| Frontend and Agent responsibilities | [WebSocket boundary](docs/11-ws-boundary.md) | Conceptual boundary only |
-| Saving, exporting and private data | [Storage](docs/12-storage.md) | SQL skeleton |
-| Building with a coding Agent | [Implementation task templates](docs/13-build-with-agent.md) | Copyable task prompts |
-
-Tool-readable entry points are listed in [llms.txt](llms.txt).
-
-## Check the examples
-
-Use a Node.js version that supports ES modules and `structuredClone`:
-
-```sh
-node examples/check.mjs
-```
-
-The checks cover ordering, replay, conflicts, conversation boundaries, text preservation, chat tools and a simulated scroll container. They do not establish live Agent, microphone, audio-provider or physical-device compatibility.
-
-## Search terms
-
-Personal AI chat frontend, AI companion frontend, AI companion UI, chat interface, chat UI template, Agent UI, conversational UI, vanilla JavaScript, HTML/CSS, WebSocket architecture, multimodal chat, semantic message segmentation, voice messages, stickers, private media, message selection and responsive design.
-
-中文：个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端、AI陪伴、AI伴侣聊天、聊天气泡、语音气泡、消息分段、多模态聊天。
-
-## Contributing and license
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Code, templates and documentation are released under the [MIT License](LICENSE).
-
-All included contacts, messages and resource identifiers are fictional. The repository contains no private chat history or personal media. Check redistribution rights before adding your own images, stickers, fonts or books.
+[MIT license](LICENSE). The bundled Node.js runtime has its own license.

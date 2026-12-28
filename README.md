@@ -2,33 +2,33 @@
 
 # Chat Home · 个人 AI 聊天前端与搭建手册
 
-给自己的 Agent 搭一个日常聊天的「家」。下载就能打开，名字、颜色和回复来源由你决定。前端使用原生 HTML、CSS 和 JavaScript，无需安装依赖或构建。
+给自己的 Agent 搭一个日常聊天的「家」。装到安卓手机上，或在电脑里解压运行。聊天界面、接入服务、兴趣花园和搭建说明都在这个仓库里。
 
-**[下载单文件 HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home.html)**　·　**[下载可修改的前端 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home-frontend.zip)**　·　[搭建手册](BUILDING.md)　·　[交给编码 Agent](AGENT_GUIDE.md)
+**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.html)
 
-| 想做什么 | 从这里开始 |
-| --- | --- |
-| 马上试用 | 下载 HTML，用浏览器打开。发送「分段」，观察文字、表情、文字，再刷新查看记录 |
-| 套到自己的项目 | 解压前端 ZIP，双击 `index.html`，修改 [config.js](frontend/config.js) 和 [style.css](frontend/style.css) |
-| 让模型回复 | 有兼容的文字接口时，按 [前端使用说明](frontend/README.md) 配置本机服务。已有后端可直接替换 `reply` 回调 |
-| 只取轻量布局 | [原版布局模板](templates/chat-layout/README.md) 保留双头像、气泡与分组，使用内存数据，刷新重置 |
-| 继续开发可靠聊天服务 | [搭建 Skill](skills/chat-home-builder/SKILL.md) 附独立前端、契约与回放，按 [阶段说明](AGENT_GUIDE.md) 接续 |
+## 第一次打开
 
-## 打开后能用什么
+1. **安卓**　在 Android 10 或更高版本安装 APK，打开 Chat Home。应用内置手机端服务，可独立使用。建议先更新系统 WebView。
+2. **Windows**　完整解压免安装包，双击 `start.cmd`。浏览器会打开聊天页。保留启动窗口，按 Ctrl+C 可退出服务。其他桌面系统可用下方源码启动。
+3. **配置回复**　点右上角菜单里的「设置」，选择兼容 API、Webhook 或 Ollama，填完整请求地址、模型名和所需密钥。保存后重新打开设置，点「测试已保存的连接」。服务由你提供，测试和聊天可能计费。
 
-<img src="assets/chat-home.png" width="300" alt="Chat Home 手机聊天页面，虚构的手账对话与本机图片、表情、语音入口">
+第一次发送时，输入一段点 **→** 暂存，再写下一段。输入框留空时点 **✓** 整轮发出。没有接口也能用「本地示例」试发“分段”。单文件 HTML 使用固定回复。完整设置需要 APK 或随包启动的服务。
 
-- **会话与记录**　新建、改名、分组、切换会话，分别保存草稿、聊天记录和配色。
-- **消息与收藏**　按段显示回复，搜索并跳回原消息，多选复制文字、收藏和取消收藏。
-- **图片与语音**　查看当前会话相册、保存图片、复用自制表情包、录音、试听和播放。
+<img src="assets/chat-home.png" width="280" alt="原模板双头像、气泡和底部输入栏"> <img src="assets/chat-drawer.png" width="280" alt="会话抽屉里的备注、分组、小录、图片、外观和设置">
 
-默认「本地示例」用固定规则回复，离线可用。记录保存在当前浏览器。启用本机文字代理后，模型会收到当前聊天最近 20 条文字（含本次），图片、语音和表情包留在本机。真实 Agent 的工具与记忆、跨设备同步、语音转写和合成需要自己的服务。详见 [功能范围](BUILD_STATUS.md)。
+## 聊天里可以做什么
 
-如果用它搭起了自己的聊天空间，记得在 [GitHub](https://github.com/birdisleeee/personal-ai-chat-home) 点一个 **Star**。
+- **聊天和记录**　新建、改名、分组、保存草稿，搜索并定位原消息。长按气泡多选后可以复制、收入小录或保存聊天长图。右上抽屉里的「当前信息窗口」显示接入返回的用量与剩余比例。
+- **分段消息**　输入时用空行分泡，只发起一次请求。回复可按空行展示，Webhook 可指定语义顺序，穿插文字、图片、语音和表情。
+- **图片与声音**　选图后可以只加到本机，也能确认发给支持看图的接口。另有会话相册、自制表情包、本机录音和试听。
+- **自定义美化**　默认沿用[原聊天模板](templates/chat-layout/README.md)的中性灰白。进入「当前聊天外观」可调整双头像、壁纸、背景、两侧气泡颜色、磨砂、透明度、字号和圆角。
+- **兴趣花园**　返回聊天列表，在会话卡片外打开，直接写手记。接入后可以探索一次或开启每天探索。只发送主题，手机系统或电脑服务负责调度，生成结果保存在花园。
+
+记录保存在当前设备的应用或浏览器里。手机与电脑各自独立。安卓支持同步 Webhook，电脑还可接异步回调和主动推送。详见[接入与隐私说明](frontend/README.md)、[安卓构建](android/README.md)和[功能范围](BUILD_STATUS.md)。
 
 ## 从源码启动
 
-下载仓库后，直接打开 `frontend/index.html`，或使用 Node.js 22+ 运行以下命令。固定地址便于下次找回相同浏览器中的记录。
+用 Node.js 22.13 或更高版本，推荐 24。无需安装 npm 依赖。
 
 ```sh
 git clone https://github.com/birdisleeee/personal-ai-chat-home.git
@@ -36,7 +36,7 @@ cd personal-ai-chat-home
 node frontend/serve.mjs
 ```
 
-访问终端打印的 `http://127.0.0.1:4317/`。如果只下载了前端 ZIP，在解压目录运行 `node serve.mjs`。停止时按 Ctrl+C。
+访问终端打印的 `http://127.0.0.1:4317/`。前后端源码 ZIP 在解压目录直接运行 `node serve.mjs`。只取布局可用[轻量模板](templates/chat-layout/README.md)。
 
 ## 让编码 Agent 按步骤搭建
 
@@ -63,7 +63,7 @@ node frontend/serve.mjs
 | 当前聊天图片、私有素材与原消息跳转 | [图片与相册](docs/06-album.md) | [views.mjs](examples/views.mjs) |
 | 长按、复制、多选、摘录 | [消息操作](docs/07-selection.md) | [views.mjs](examples/views.mjs) |
 | 自建表情目录，按语义选择表情 | [表情包](docs/08-stickers.md) | 章节内代码 |
-| 主题、壁纸、不同聊天的外观 | [外观与阅读位置](docs/09-appearance.md) | [chat.css](examples/chat.css)、[follow-bottom.mjs](examples/follow-bottom.mjs) |
+| 双头像、壁纸、不同聊天的外观 | [外观与阅读位置](docs/09-appearance.md) | [chat.css](examples/chat.css)、[follow-bottom.mjs](examples/follow-bottom.mjs) |
 | 会话备注、分组、查记录、片段收藏与上下文用量 | [聊天管理与工具抽屉](docs/10-chat-tools.md) | [chat-tools.mjs](examples/chat-tools.mjs) |
 | 理解前端和 Agent 的职责划分 | [WebSocket 边界](docs/11-ws-boundary.md) | 仅边界，不含接线实现 |
 | 保存消息、媒体、设置与导出 | [存储与私密数据](docs/12-storage.md) | 数据与查询骨架 |
@@ -94,8 +94,8 @@ node examples/check.mjs
 
 个人AI聊天前端、AI陪伴聊天前端、聊天界面前端、个人AI前端、AI陪伴、AI伴侣聊天、Agent聊天界面、聊天气泡、语音气泡、消息分段、表情包、多模态聊天。
 
-技术方向：Personal AI chat frontend、AI companion UI、chat UI template、vanilla JavaScript、HTML/CSS、WebSocket architecture、semantic message segmentation、voice messages、stickers、private media、message selection、responsive design。
+还可搜索 Android APK、Node.js、SQLite、Webhook、Ollama、Personal AI chat frontend、AI companion UI、chat UI template、vanilla JavaScript、HTML/CSS、WebSocket architecture、semantic message segmentation、voice messages、stickers、private media、message selection、responsive design。
 
 ## 参与整理与许可证
 
-参与整理见 [CONTRIBUTING.md](CONTRIBUTING.md)。代码、模板和文档使用 [MIT License](LICENSE)。所有样本均为虚构，未附带私人聊天或个人媒体。新增图片、字体、表情和书籍时，请核实其分发许可。
+参与整理见 [CONTRIBUTING.md](CONTRIBUTING.md)。Windows 包的内置 Node.js 运行时附独立许可。项目代码、模板和文档使用 [MIT License](LICENSE)。所有样本均为虚构，未附带私人聊天或个人媒体。新增图片、字体、表情和书籍时，请核实其分发许可。

@@ -1,85 +1,273 @@
-// 可选的单用户本机服务。浏览器只读取白名单静态文件，密钥只在此进程里使用。
+// 单用户服务。只绑定本机，外部反代只能映射 /hooks/message。
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { randomUUID, randomBytes } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 
-const assets = new Map([
-  ['/', 'text/html'], ['/index.html', 'text/html'], ['/style.css', 'text/css'],
-  ['/config.js', 'text/javascript'], ['/store.js', 'text/javascript'], ['/app.js', 'text/javascript']
-]);
-const local = '127.0.0.1';
-export function createChatServer({ endpoint, model, key, request = fetch } = {}) {
-  const enabled = !!endpoint;
-  if ((enabled && !model) || (!enabled && (model || key))) throw new Error('请同时设置 CHAT_ENDPOINT 和 CHAT_MODEL，或清除全部 CHAT_ 变量后用本地示例。');
-  if (enabled) {
-    const url = new URL(endpoint);
-    if (url.username || url.password || (url.protocol !== 'https:' &&
-        !(url.protocol === 'http:' && ['localhost', local, '[::1]'].includes(url.hostname)))) {
-      throw new Error('模型地址应为 HTTPS，或本机 HTTP。');
+const files = new Set(['index.html','style.css','config.js','store.js','extras.js','app.js']);
+const host = '127.0.0.1';
+const cap = 13 * 1024 * 1024;
+const fail = msg => { throw new Error(msg); };
+const validId = id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
+const text = (v, max = 12000) => typeof v === 'string' && v.trim() && v.length <= max;
+const dayOf = d => [d.getFullYear(), d.getMonth()+1, d.getDate()].join('-');
+async function json(stream) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of stream) {
+    if ((size += chunk.length) > cap) fail('size');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+function settings(p, old) {
+  if (!['local','api','webhook','ollama'].includes(p.mode)) fail('mode');
+  const local = p.mode === 'local';
+  const url = local ? '' : new URL(p.url);
+  if (!local && (url.username || url.password || url.hash || url.search ||
+      !(url.protocol === 'https:' || (url.protocol === 'http:' && [host,'localhost','[::1]'].includes(url.hostname))))) fail('url');
+  const model = local || p.mode === 'webhook' ? '' : p.model?.trim();
+  if (!local && p.mode !== 'webhook' && !text(model, 200)) fail('model');
+  const same = old?.url === String(url) && p.mode === old.mode;
+  const key = local || p.clear ? '' : p.key || (same ? old.key : '');
+  if (key && !/^[\x21-\x7e]{1,4096}$/.test(key)) fail('key');
+  const channel = same && old.model === model ? old.channel : randomUUID();
+  const limit=p.limit||0;
+  if (!Number.isSafeInteger(limit) || limit<0) fail('limit');
+  return { mode:p.mode, url:String(url), model, key, channel, limit, rev:randomUUID() };
+}
+function measurement(out) {
+  const context=out.context || {}, usage=out.usage || {};
+  const used=context.used_tokens ?? context.usedTokens ?? usage.total_tokens ??
+    (Number.isSafeInteger(out.prompt_eval_count) && Number.isSafeInteger(out.eval_count) ?
+      out.prompt_eval_count+out.eval_count : null);
+  const limit=context.limit_tokens ?? context.limitTokens ?? usage.limit_tokens ?? out.context_window;
+  if (!Number.isSafeInteger(used) || used<0) return null;
+  return {used,limit:Number.isSafeInteger(limit) && limit>0 ? limit : 0};
+}
+function checkedReply(value) {
+  if (text(value, 100000)) return value;
+  if (!Array.isArray(value) || !value.length || value.length > 128) fail('reply');
+  return value.map(({kind, text:body, dataUrl}) => {
+    if (['text','sticker'].includes(kind) && text(body,100000)) return { kind, text:body };
+    if (typeof dataUrl === 'string' && dataUrl.length < 11200000 &&
+      ((['image','sticker'].includes(kind) && /^data:image\/(jpeg|png|gif|webp);base64,/.test(dataUrl)) ||
+      (kind === 'voice' && /^data:audio\/(mpeg|mp4|ogg|webm|wav);base64,/.test(dataUrl))) &&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(dataUrl.split(',')[1]) && dataUrl.split(',').length === 2) return {kind,dataUrl};
+    fail('media');
+  });
+}
+export function createChatServer({ dir, endpoint, model, key, hook, request = fetch } = {}) {
+  if (dir) mkdirSync(dir, { recursive:true, mode:0o700 });
+  const db = new DatabaseSync(dir ? join(dir,'home.sqlite') : ':memory:');
+  db.exec('CREATE TABLE IF NOT EXISTS kv (id TEXT PRIMARY KEY, value TEXT);' +
+    'CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, chat TEXT, channel TEXT, deadline INTEGER);' +
+    'CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, chat TEXT, payload TEXT)');
+  const get = id => JSON.parse(db.prepare('SELECT value FROM kv WHERE id=?').get(id)?.value || 'null');
+  const put = (id,v) => db.prepare('INSERT OR REPLACE INTO kv VALUES (?,?)').run(id, JSON.stringify(v));
+  function transaction(work) {
+    db.exec('BEGIN IMMEDIATE');
+    try { work(); db.exec('COMMIT'); }
+    catch (err) { db.exec('ROLLBACK'); throw err; }
+  }
+  if (!get('settings')) put('settings', settings({ mode:endpoint?'api':'local',url:endpoint,model,key }));
+  if (!get('token')) put('token',randomBytes(32).toString('hex'));
+  if (!get('garden')) put('garden',{ rev:0,topic:'',at:'',entries:[] });
+  let running = false;
+  const callback = () => hook || 'http://' + host + ':' + server.address().port + '/hooks/message';
+  if (hook && (new URL(hook).protocol !== 'https:' || new URL(hook).pathname !== '/hooks/message')) fail('CHAT_CALLBACK');
+  async function invoke(cfg, data, meta = {}) {
+    const {mode,url,key,model} = cfg;
+    if (mode === 'local') fail('local');
+    const messages = data.history.slice();
+    if (data.image) {
+      const last = { role:'user', content:data.text };
+      if (mode === 'api') last.content = [{type:'text',text:data.text},{type:'image_url',image_url:{url:data.image}}];
+      else last.images = [data.image.split(',')[1]];
+      messages.push(last);
+    }
+    const body = mode === 'webhook' ? { ...data, callbackUrl:callback() } : { model,messages,stream:false };
+    const res = await request(url,{ method:'POST', redirect:'error', signal:AbortSignal.timeout(60000),
+      headers:{'Content-Type':'application/json', ...(key ? { Authorization:'Bearer ' + key } : {})},
+      body:JSON.stringify(body) });
+    if (res.status === 202 && mode === 'webhook' && data.type === 'chat.message') return null;
+    if (!res.ok) fail('HTTP ' + res.status);
+    const out = await json(res.body);
+    meta.usage = measurement(out);
+    return checkedReply(mode === 'api' ? out.choices?.[0]?.message?.content :
+      mode === 'ollama' ? out.message?.content : out.reply ?? out.parts ?? out.text ?? out);
+  }
+  async function explore(auto, now = new Date()) {
+    const garden = get('garden'), cfg = get('settings');
+    if (running || !garden.topic || cfg.mode === 'local') fail('garden');
+    if (auto) {
+      if (!garden.at || now.toTimeString().slice(0,5) < garden.at || garden.day === dayOf(now)) return;
+      garden.day = dayOf(now);
+    }
+    garden.issue = '上次探索中断，未自动重发。';
+    garden.rev++;
+    put('garden', garden);
+    running = true;
+    try {
+      const prompt = '请围绕下面的兴趣主题，给一个今天可动手的小尝试，具体简短。不要声称已经执行或联网。主题为\n' + garden.topic;
+      const answer = await invoke(cfg,{type:'garden.explore',topic:garden.topic,text:prompt,history:[{role:'user',content:prompt}]});
+      if (!text(answer, 12000)) fail('answer');
+      garden.entries.unshift({time:Date.now(),topic:garden.topic,text:answer,source:auto?'定时':'探索'});
+      garden.issue = '';
+    } catch { garden.issue = '探索失败，请核对接入、网络和同步文字响应。'; }
+    finally { running = false; garden.rev++; put('garden',garden); }
+    return garden;
+  }
+  function finish(eventId,chat,id,reply,issue='',usage=null) {
+    if (!validId(eventId) || !validId(chat)) fail('id');
+    const old = db.prepare('SELECT chat FROM events WHERE id=?').get(eventId);
+    if (old) {
+      if (old.chat !== chat) fail('conflict');
+      return;
+    }
+    if (id && !db.prepare('SELECT id FROM jobs WHERE id=? AND chat=? AND deadline>0').get(id,chat)) fail('job');
+    transaction(() => {
+      if (id) db.prepare('UPDATE jobs SET deadline=0 WHERE id=?').run(id);
+      db.prepare('INSERT INTO events VALUES (?,?,?)').run(eventId,chat,JSON.stringify({eventId,conversationId:chat,clientInputId:id,reply,issue,usage}));
+    });
+  }
+  const issue = '本次回复未确认，请检查接口。已保留输入，不会自动重发。';
+  async function send(p,cfg) {
+    const {conversationId:chat, clientInputId:id, image} = p;
+    if (!validId(chat) || !validId(id) || !text(p.text) || !Array.isArray(p.history) || p.history.length > 20 ||
+        p.history.some(m => !['user','assistant'].includes(m.role) || !text(m.content,100000)) ||
+        (image && !/^data:image\/(png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*$/.test(image))) fail('input');
+    const accepted = db.prepare('INSERT OR IGNORE INTO jobs VALUES (?,?,?,?)').run(id,chat,cfg.channel,Date.now()+300000);
+    if (!accepted.changes) return;
+    try {
+      const meta={};
+      const result = await invoke(cfg,{type:'chat.message',conversationId:chat,clientInputId:id,text:p.text,parts:p.parts,history:p.history,image},meta);
+      if (result) finish('out-'+id,chat,id,result,'',meta.usage);
+    } catch {
+      if (db.prepare('SELECT id FROM jobs WHERE id=? AND deadline>0').get(id)) finish('err-'+id,chat,id,null,issue);
     }
   }
-  const server = createServer(async (req, res) => {
-    const origin = 'http://' + local + ':' + server.address().port;
-    function answer(status, body = '', type = 'text/plain') {
-      res.writeHead(status, {
-        'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
-        'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer'
-      });
-      res.end(req.method === 'HEAD' ? undefined : body);
+
+  async function rpc(p) {
+    const cfg = get('settings');
+    if (p.op === 'settings') {
+      const {key,...rest} = cfg;
+      return {...rest, hasKey:!!key,callback:callback()};
     }
-    if ('http://' + req.headers.host !== origin) return answer(403);
-    if (req.url === '/reply' && enabled) {
-      if (req.method !== 'POST' || req.headers.origin !== origin ||
-          req.headers['content-type']?.split(';')[0] !== 'application/json') return answer(403);
-      let messages;
-      try {
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 1024 * 1024) return answer(413);
-          chunks.push(chunk);
+    if (p.rev !== cfg.rev) fail('stale');
+    if (p.op === 'configure') {
+      if (running || db.prepare('SELECT 1 FROM jobs WHERE deadline>0').get()) fail('busy');
+      const next = settings(p,cfg);
+      transaction(() => {
+        if (next.channel !== cfg.channel) {
+          const g = get('garden');
+          put('garden',{...g,at:'',rev:g.rev+1});
+          put('token',randomBytes(32).toString('hex'));
         }
-        const { history } = JSON.parse(Buffer.concat(chunks).toString());
-        if (!Array.isArray(history) || !history.length || history.length > 20 || history.at(-1)?.role !== 'user') return answer(400);
-        messages = history.map(({ role, content }) => {
-          if (!['user','assistant'].includes(role) || typeof content !== 'string' || !content.trim()) throw new Error();
-          return { role, content };
-        });
-      } catch { return answer(400); }
-      try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (key) headers.Authorization = 'Bearer ' + key;
-        const upstream = await request(endpoint, { method: 'POST', headers, redirect: 'error',
-          body: JSON.stringify({ model, messages, stream: false }), signal: AbortSignal.timeout(55000) });
-        if (!upstream.ok) return answer(502);
-        const reply = (await upstream.json()).choices?.[0]?.message?.content;
-        if (typeof reply !== 'string' || !reply.trim()) return answer(502);
-        return answer(200, JSON.stringify({ reply }), 'application/json');
-      } catch { return answer(502); }
+        put('settings',next);
+      });
+      return {};
     }
-    const type = assets.get(req.url);
-    if (!type) return answer(404);
-    if (!['GET', 'HEAD'].includes(req.method)) return answer(405);
-    const filename = req.url === '/' ? 'index.html' : req.url.slice(1);
+    if (p.op === 'garden') return {...get('garden'),running};
+    if (p.op === 'explore') return explore(false);
+    if (p.op === 'saveGarden') {
+      const g = get('garden');
+      if (running || g.rev !== p.version || typeof p.topic !== 'string' || p.topic.length>200 ||
+        (p.at && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.at) || !p.topic.trim() || cfg.mode==='local'))) fail('garden');
+      g.topic = p.topic.trim(); g.at = p.at || ''; g.rev++;
+      if (p.note && text(p.note,4000)) g.entries.unshift({text:p.note,topic:g.topic,time:Date.now(),source:'手记'});
+      if (Number.isInteger(p.remove) && p.remove>=0) g.entries.splice(p.remove,1);
+      put('garden',g);
+      return g;
+    }
+    if (p.op === 'forget') {
+      if (!validId(p.chat)) fail('chat');
+      transaction(() => {
+        db.prepare('DELETE FROM jobs WHERE chat=?').run(p.chat);
+        db.prepare('DELETE FROM events WHERE chat=?').run(p.chat);
+      });
+      return {};
+    }
+    if (p.op === 'events') {
+      if (!validId(p.chat)) fail('chat');
+      const row = db.prepare('SELECT payload FROM events WHERE chat=? AND payload IS NOT NULL ORDER BY rowid LIMIT 1').get(p.chat);
+      return row ? JSON.parse(row.payload) : {};
+    }
+    if (p.op === 'ack') {
+      db.prepare('UPDATE events SET payload=NULL WHERE id=? AND chat=?').run(p.eventId,p.chat);
+      return {};
+    }
+    if (cfg.mode === 'local') fail('disabled');
+    if (p.op === 'token' && cfg.mode==='webhook') return {token:get('token')};
+    if (p.op === 'test') {
+      const prompt = '请回复 OK';
+      const result = await invoke(cfg,{type:'connection.test',text:prompt,history:[{role:'user',content:prompt}]});
+      return {ok:!!result};
+    }
+    if (p.op === 'chat') { await send(p,cfg); return {queued:true}; }
+    fail('operation');
+  }
+  function tick(now = new Date()) {
+    for (const row of db.prepare('SELECT * FROM jobs WHERE deadline>0 AND deadline<=?').all(now.getTime()))
+      finish('err-'+row.id,row.chat,row.id,null,issue);
+    if (get('garden').at && !running) return explore(true,now);
+  }
+  const server = createServer(async (req,res) => {
+    const answer = (status,data={},type='application/json') => {
+      res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
+        'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
+      res.end(type==='application/json'?JSON.stringify(data):data);
+    };
     try {
-      const source = readFileSync(new URL(filename, import.meta.url), 'utf8');
-      const flag = enabled && filename === 'config.js' ? '\nwindow.chatHomeBridge = true;\n' : '';
-      return answer(200, source + flag, type);
-    } catch { return answer(500); }
+      const expected = host + ':' + server.address().port;
+      if (req.headers.host !== expected) return answer(403);
+      if (req.method==='GET') {
+        const name = req.url==='/'?'index.html':req.url.slice(1);
+        if (!files.has(name)) return answer(404);
+        const body = readFileSync(new URL('./'+name,import.meta.url),'utf8');
+        return answer(200,body+(name==='config.js'?'\nwindow.chatHomeBridge=true;':''),
+          name.endsWith('.css')?'text/css':name.endsWith('.js')?'text/javascript':'text/html');
+      }
+      if (req.method!=='POST' || req.headers['content-type']?.split(';')[0]!=='application/json') return answer(415);
+      if (req.url==='/hooks/message') {
+        const cfg = get('settings');
+        if (cfg.mode!=='webhook' || req.headers.authorization!=='Bearer '+get('token')) return answer(403);
+        const p = await json(req);
+        if (p.clientInputId && db.prepare('SELECT id FROM jobs WHERE id=? AND deadline>0 AND deadline<=?').get(p.clientInputId,Date.now())) return answer(409);
+        if (!p.clientInputId && !db.prepare('SELECT 1 FROM jobs WHERE chat=? AND channel=?').get(p.conversationId,cfg.channel)) return answer(409);
+        finish(p.eventId,p.conversationId,p.clientInputId || '',checkedReply(p.reply ?? p.parts ?? p.text),'',measurement(p));
+        return answer(200,{ok:true});
+      }
+      if (req.url!=='/rpc' || req.headers.origin!=='http://'+expected || req.headers['x-chat-home']!=='1') return answer(403);
+      return answer(200,await rpc(await json(req)));
+    } catch (err) {
+      return answer(400,{error:/^(busy|garden|url|model|key|stale|HTTP \d{3})$/.test(err.message)?err.message:'failed'});
+    }
   });
+  let timer;
+  server.on('listening',() => {
+    const run = () => Promise.resolve().then(()=>tick()).catch(()=>console.error('定时任务未完成。'));
+    timer = setInterval(run,30000); timer.unref(); run();
+  });
+  server.once('close',() => {clearInterval(timer); db.close();});
+  server.tick = tick;
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { CHAT_ENDPOINT: endpoint, CHAT_MODEL: model, CHAT_KEY: key, CHAT_PORT: port = '4317' } = process.env;
-  const server = createChatServer({ endpoint, model, key });
-  server.on('error', err => {
-    console.error(err.code === 'EADDRINUSE' ? '端口已占用。请关闭旧实例，或设置 CHAT_PORT 改用另一端口。' : '启动失败，请检查配置。');
-    process.exitCode = 1;
-  });
-  server.listen(Number(port), local, () => {
-    console.log('Chat Home  http://' + local + ':' + server.address().port + '/');
-    console.log(endpoint ? '已启用文字接口。按 Ctrl+C 停止。' : '本地示例，不调用模型。按 Ctrl+C 停止。');
+  process.umask(0o077);
+  const env = process.env;
+  const server = createChatServer({dir:env.CHAT_HOME || join(homedir(),'.chat-home'),
+    endpoint:env.CHAT_ENDPOINT,model:env.CHAT_MODEL,key:env.CHAT_KEY,hook:env.CHAT_CALLBACK});
+  server.on('error',() => {console.error('启动失败，请检查端口或关闭已运行的窗口。');process.exitCode=1;});
+  server.listen(Number(env.CHAT_PORT || 4317),host,() => {
+    const url = 'http://'+host+':'+server.address().port+'/';
+    console.log('Chat Home  '+url+'\n保持此窗口运行，按 Ctrl+C 退出。');
+    if (process.platform==='win32' && process.argv.includes('--open') && !env.CHAT_NO_OPEN)
+      spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{stdio:'ignore',windowsHide:true}).on('error',()=>console.log(url));
   });
 }

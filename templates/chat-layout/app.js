@@ -2,12 +2,12 @@
 (() => {
   'use strict';
   const conversations = [
-    { id: 'contact-a', avatar: 'A', name: '联系人 A', group: 'family' },
+    { id: 'contact-a', avatar: 'A', name: '联系人 A', group: 'primary' },
     { id: 'contact-b', avatar: 'B', name: '联系人 B', group: 'agents' },
-    { id: 'contact-c', avatar: 'C', name: '联系人 C', group: 'friends' }
+    { id: 'contact-c', avatar: 'C', name: '联系人 C', group: 'other' }
   ];
   const groups = [
-    { id: 'family', avatar: '家', name: '家人' },
+    { id: 'primary', avatar: '常', name: '常用' },
     { id: 'agents', avatar: 'AI', name: '外部 Agent' }
   ];
   const messages = new Map([
@@ -173,7 +173,7 @@
   }));
   document.querySelector('#add-conversation').addEventListener('click', () => {
     const id = `local-${++demoCounter}`;
-    conversations.push({ id, name: '新会话', avatar: '+', group: 'friends' }); openConversation(id);
+    conversations.push({ id, name: '新会话', avatar: '+', group: 'other' }); openConversation(id);
   });
   document.querySelector('#back-to-list').addEventListener('click', closeDetail);
   document.querySelector('#open-menu').addEventListener('click', openDrawer);
@@ -227,19 +227,8 @@
           button.hidden = !options.actions.includes(button.dataset.action);
         });
       }
-      if (options.projectUrl !== undefined) {
-        const link = document.querySelector('#project-star-link');
-        link.hidden = true; link.removeAttribute('href');
-        if (options.projectUrl) {
-          const url = new URL(options.projectUrl);
-          if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password ||
-              !/^\/[^/]+\/[^/]+\/?$/.test(url.pathname) || url.search || url.hash) throw new Error('expected GitHub repository URL');
-          link.href = url.href; link.hidden = false;
-        }
-      }
     }
   };
-  window.ChatLayout.configure({ projectUrl: 'https://github.com/birdisleeee/personal-ai-chat-home' });
   renderConversations();
   const params = new URLSearchParams(location.search);
   if (params.get('view') === 'detail') {

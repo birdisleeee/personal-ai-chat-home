@@ -1,0 +1,215 @@
+package org.chathome.mobile;
+
+import android.app.job.*;
+import android.content.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.io.*;
+import java.util.*;
+import java.text.SimpleDateFormat;
+import org.json.*;
+
+// Key material never goes back to the WebView. Only a saved destination can be used.
+final class Home {
+    private final SharedPreferences storage;
+    private final Context context;
+    private static final Object lock = new Object();
+    private static boolean running;
+    Home(Context c) {
+        context = c.getApplicationContext();
+        storage = context.getSharedPreferences("home", Context.MODE_PRIVATE);
+    }
+    private JSONObject get(String name) throws Exception {
+        return new JSONObject(storage.getString(name, name.equals("garden")
+            ? "{\"topic\":\"\",\"at\":\"\",\"rev\":0,\"entries\":[]}"
+            : "{\"mode\":\"local\",\"key\":\"\",\"url\":\"\",\"model\":\"\",\"rev\":\"0\",\"channel\":\"0\"}"));
+    }
+    private static String id() { return UUID.randomUUID().toString(); }
+    private void save(String name, JSONObject o) throws IOException {
+        if (!storage.edit().putString(name,o.toString()).commit()) throw new IOException();
+    }
+    private static void require(boolean ok, String error) {
+        if (!ok) throw new IllegalArgumentException(error);
+    }
+    private void schedule(boolean active) {
+        JobScheduler js = context.getSystemService(JobScheduler.class);
+        if (!active) { js.cancel(41); return; }
+        JobInfo info = new JobInfo.Builder(41,new ComponentName(context,GardenJob.class))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(15*60*1000L).build();
+        require(js.schedule(info)==JobScheduler.RESULT_SUCCESS,"garden");
+    }
+    private JSONObject configure(JSONObject p, JSONObject old) throws Exception {
+        require(!running,"busy");
+        String mode=p.getString("mode");
+        boolean local=mode.equals("local");
+        require(local || mode.equals("api") || mode.equals("ollama") || mode.equals("webhook"),"mode");
+        String url=local?"":p.getString("url").trim();
+        if (!local) {
+            URI u;
+            try {u=new URI(url);} catch(Exception e){throw new IllegalArgumentException("url");}
+            require(u.getHost()!=null && u.getUserInfo()==null && u.getFragment()==null && u.getQuery()==null &&
+                ("https".equals(u.getScheme()) || ("http".equals(u.getScheme()) &&
+                 ("127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost())))),"url");
+        }
+        boolean same=url.equals(old.getString("url")) && mode.equals(old.getString("mode"));
+        String key=p.optString("key","");
+        if (key.isEmpty() && same) key=old.getString("key");
+        if (local || p.optBoolean("clear")) key="";
+        require(key.matches("[!-~]{0,4096}"),"key");
+        String model=(local || mode.equals("webhook"))?"":p.optString("model","").trim();
+        require(local || mode.equals("webhook") || (!model.isEmpty() && model.length()<=200),"model");
+        same=same && model.equals(old.getString("model"));
+        long limit=p.optLong("limit",0);
+        require(limit>=0,"limit");
+        JSONObject cfg=new JSONObject().put("limit",limit).put("mode",mode).put("url",url).put("model",model).put("key",key)
+            .put("rev",id()).put("channel",same?old.getString("channel"):id());
+        if (!same) {
+            JSONObject g=get("garden");
+            schedule(false);
+            save("garden",g.put("at","").put("rev",g.getInt("rev")+1));
+        }
+        save("config",cfg);
+        return new JSONObject();
+    }
+    private JSONObject measurement(JSONObject out) throws Exception {
+        JSONObject ctx=out.optJSONObject("context"),usage=out.optJSONObject("usage");
+        if(ctx==null)ctx=new JSONObject();
+        if(usage==null)usage=new JSONObject();
+        long used=ctx.optLong("used_tokens",ctx.optLong("usedTokens",usage.optLong("total_tokens",-1)));
+        if(used<0 && out.has("prompt_eval_count") && out.has("eval_count"))
+            used=out.getLong("prompt_eval_count")+out.getLong("eval_count");
+        if(used<0)return null;
+        long limit=ctx.optLong("limit_tokens",ctx.optLong("limitTokens",usage.optLong("limit_tokens",out.optLong("context_window",0))));
+        return new JSONObject().put("used",used).put("limit",Math.max(0,limit));
+    }
+    private Object invoke(JSONObject cfg,JSONObject p) throws Exception {
+        return invoke(cfg,p,new JSONObject());
+    }
+    private Object invoke(JSONObject cfg,JSONObject p,JSONObject result) throws Exception {
+        String mode=cfg.getString("mode"),key=cfg.getString("key");
+        require(!mode.equals("local"),"disabled");
+        JSONObject body;
+        if (mode.equals("webhook")) {
+            p.remove("rev"); p.remove("op");
+            body=p;
+        } else {
+            JSONArray messages=p.getJSONArray("history");
+            String image=p.optString("image","");
+            if (!image.isEmpty()) {
+                JSONObject m=new JSONObject().put("role","user");
+                if (mode.equals("api")) {
+                    JSONArray parts=new JSONArray().put(new JSONObject().put("type","text").put("text",p.getString("text")))
+                        .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",image)));
+                    m.put("content",parts);
+                } else m.put("content",p.getString("text")).put("images",new JSONArray().put(image.substring(image.indexOf(',')+1)));
+                messages.put(m);
+            }
+            body=new JSONObject().put("model",cfg.getString("model")).put("messages",messages).put("stream",false);
+        }
+        HttpURLConnection con=(HttpURLConnection)new URL(cfg.getString("url")).openConnection();
+        try {
+            con.setInstanceFollowRedirects(false);
+            con.setConnectTimeout(10000); con.setReadTimeout(55000);
+            con.setUseCaches(false); con.setDoOutput(true);
+            con.setRequestMethod("POST"); con.setRequestProperty("Content-Type","application/json");
+            if (!key.isEmpty()) con.setRequestProperty("Authorization","Bearer "+key);
+            byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
+            con.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream os=con.getOutputStream()) { os.write(bytes); }
+            int code=con.getResponseCode();
+            require(code>=200 && code<300 && code!=202,"HTTP "+code);
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try (InputStream in=con.getInputStream()) {
+                byte[] chunk=new byte[8192]; int n;
+                while ((n=in.read(chunk))!=-1) {
+                    require(out.size()+n<=13*1024*1024,"size"); out.write(chunk,0,n);
+                }
+            }
+            Object value=new JSONTokener(out.toString("UTF-8")).nextValue();
+            if(value instanceof JSONObject)result.put("usage",measurement((JSONObject)value));
+            if (mode.equals("webhook")) {
+                if (value instanceof JSONObject) {
+                    JSONObject o=(JSONObject)value;
+                    return o.has("reply")?o.get("reply"):o.has("parts")?o.get("parts"):o.get("text");
+                }
+                return value;
+            }
+            JSONObject data=(JSONObject)value;
+            if (mode.equals("api")) data=data.getJSONArray("choices").getJSONObject(0);
+            return data.getJSONObject("message").get("content");
+        } finally { con.disconnect(); }
+    }
+    private JSONObject prompt(String type,String text) throws Exception {
+        return new JSONObject().put("text",text).put("type",type).put("history",new JSONArray()
+            .put(new JSONObject().put("role","user").put("content",text)));
+    }
+    private void prepend(JSONObject g, String source, String text) throws Exception {
+        JSONArray entries=g.getJSONArray("entries");
+        JSONArray next=new JSONArray().put(new JSONObject().put("text",text).put("topic",g.optString("topic")).put("time",System.currentTimeMillis()).put("source",source));
+        for(int i=0;i<entries.length();i++) next.put(entries.get(i));
+        g.put("entries",next);
+    }
+    JSONObject explore(boolean auto,String revision) throws Exception {
+        JSONObject cfg,g;
+        synchronized(lock) {
+            cfg=get("config"); g=get("garden");
+            if (!auto) require(cfg.getString("rev").equals(revision),"stale");
+            if (auto) {
+                Date now=new Date();
+                String day=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(now);
+                String time=new SimpleDateFormat("HH:mm",Locale.US).format(now);
+                if (running || g.getString("at").isEmpty() || day.equals(g.optString("day")) ||
+                    time.compareTo(g.getString("at"))<0) return g;
+                g.put("day",day);
+            }
+            require(!running && !g.getString("topic").isEmpty() && !cfg.getString("mode").equals("local"),"garden");
+            g.put("issue","上次探索中断，未自动重发。").put("rev",g.getInt("rev")+1);
+            save("garden",g); running=true;
+        }
+        try {
+            String topic=g.getString("topic");
+            Object answer=invoke(cfg,prompt("garden.explore","请围绕下面的兴趣主题，给一个今天可动手的小尝试，具体简短。不要声称已经执行或联网。主题为\n"+topic).put("topic",topic));
+            require(answer instanceof String && !answer.toString().trim().isEmpty() && answer.toString().length()<=12000,"answer");
+            prepend(g,auto?"定时":"探索",answer.toString());
+            g.put("issue","");
+        } catch(Exception e) {g.put("issue","探索失败，请检查接入、网络和同步文字响应。");}
+        finally { synchronized(lock) {running=false;save("garden",g.put("rev",g.getInt("rev")+1));} }
+        return g;
+    }
+    JSONObject dispatch(JSONObject p) throws Exception {
+        String op=p.getString("op");
+        JSONObject cfg;
+        synchronized(lock) {
+            cfg=get("config");
+            if(op.equals("settings")) {
+                if (!get("garden").optString("at").isEmpty() && context.getSystemService(JobScheduler.class).getPendingJob(41)==null)
+                    schedule(true);
+                cfg.put("hasKey",!cfg.getString("key").isEmpty());cfg.remove("key");return cfg;
+            }
+            require(cfg.getString("rev").equals(p.getString("rev")),"stale");
+            if(op.equals("configure")) return configure(p,cfg);
+            JSONObject g=get("garden");
+            if(op.equals("garden")) return g.put("running",running);
+            if(op.equals("saveGarden")) {
+                require(!running && g.getInt("rev")==p.getInt("version"),"garden");
+                String topic=p.getString("topic"), at=p.optString("at",""),note=p.optString("note","");
+                require(note.length()<=4000 && topic.length()<=200 && (at.isEmpty() ||
+                    (!cfg.getString("mode").equals("local") && !topic.isEmpty() && at.matches("([01][0-9]|2[0-3]):[0-5][0-9]"))),"garden");
+                g.put("topic",topic);
+                if (!note.isEmpty()) prepend(g,"手记",note);
+                if (p.has("remove")) g.getJSONArray("entries").remove(p.getInt("remove"));
+                g.put("rev",g.getInt("rev")+1).put("at",at).put("topic",topic);
+                schedule(!at.isEmpty());
+                save("garden",g);
+                return g;
+            }
+        }
+        if (op.equals("explore")) return explore(false,p.getString("rev"));
+        require(op.equals("chat")||op.equals("test"),"op");
+        JSONObject result=new JSONObject();
+        Object answer=invoke(cfg,op.equals("test")?prompt("connection.test","请回复 OK"):p.put("type","chat.message"),result);
+        require((answer instanceof String && !answer.toString().trim().isEmpty()) ||
+            (answer instanceof JSONArray && ((JSONArray)answer).length()>0),"reply");
+        return result.put("reply",answer);
+    }
+}

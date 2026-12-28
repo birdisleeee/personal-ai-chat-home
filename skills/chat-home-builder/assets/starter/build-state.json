@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "targetProfile": "frontend-and-reference",
+  "targetProfile": "personal",
   "stage": "M0",
   "phases": {
     "M0": { "status": "not-verified-in-this-workspace", "evidence": [] },
@@ -11,6 +11,6 @@
     "M5": { "status": "not-connected", "evidence": [] }
   },
   "selectedModules": ["chat-core"],
-  "gaps": ["durable-input-service", "server-history", "media-service", "own-agent-adapter"],
-  "nextAction": "Read AGENT_GUIDE.md and frontend/README.md. Verify local UI and replies, then follow the selected target."
+  "gaps": ["cross-device-history", "remote-media", "live-provider-verification"],
+  "nextAction": "Read AGENT_GUIDE.md and frontend/README.md. Verify the selected desktop or Android client, settings, local UI and replies, then follow the selected target."
 }

@@ -8,3 +8,12 @@ node_modules/
 private/
 exports/
 media-private/
+*.apk
+*.p12
+*.jks
+*.keystore
+*.dpapi
+*.pem
+*.key
+__pycache__/
+.chat-home/

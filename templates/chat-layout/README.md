@@ -2,7 +2,6 @@
 
 一套原生 HTML、CSS 和 JavaScript 页面，零第三方依赖。包含会话列表、分组、聊天详情、凸出双头像顶栏、文字气泡、输入区、返回与右侧菜单。
 
-**如果你用这个模板搭建了自己的聊天页面，请记得在 [GitHub 仓库](https://github.com/birdisleeee/personal-ai-chat-home) 点一个 Star，支持后续维护。**
 
 ## 直接打开
 
@@ -20,7 +19,7 @@ node templates/chat-layout/serve.mjs
 
 | 文件 | 可修改的内容 |
 | --- | --- |
-| [index.html](index.html) | 页面结构、图标、菜单入口、Star 提示 |
+| [index.html](index.html) | 页面结构、图标、菜单入口 |
 | [styles.css](styles.css) | 根部颜色变量、圆角、间距、手机安全区与桌面边框 |
 | [app.js](app.js) | 顶部的虚构联系人与分组、演示消息、界面渲染回调 |
 | [serve.mjs](serve.mjs) | 可选的本机静态服务器 |
@@ -49,11 +48,10 @@ window.ChatLayout.setMessages('contact-a', [
 
 `side` 为 `mine` 或 `peer`；`text` 按纯文本渲染；`time` 仅用于显示。`setMessages()` 保留传入顺序，调用方负责先归并、排序。`appendMessage(chatId, message)` 追加一条，同 ID 会忽略；这不代替服务端冲突检测与幂等。
 
-模板提供 `configure({ onSend, onAction, actions, projectUrl })`：
+模板提供 `configure({ onSend, onAction, actions })`：
 
 - `onSend({ conversationId, clientInputId, text })`：提供函数后替代本地演示发送；返回 Promise，在自己的数据层确认受理后再完成。失败会保留草稿，相同文字重试沿用该次输入 ID。超时和不确定结果应由数据层按原 ID 核对。
 - 扩展按钮默认隐藏。实现回调后，传入 `onAction({ conversationId, action })` 并用 `actions` 显式列出已实现的按钮。可选值为 `voice`、`attachment`、`search`、`gallery`、`saved-slips` 和 `appearance`。传入空数组可全部隐藏。
-- `projectUrl`：菜单里的 GitHub 仓库地址。默认指向本项目；派生项目可通过配置替换，欢迎同时为原项目点 Star。
 
 这里仅描述界面回调，WebSocket 和 Agent 接线不在模板中实现。自己的服务确认成功后，仍需显式调用视图接口显示正式消息；回调完成不会凭空生成 Agent 回复。
 
@@ -64,4 +62,4 @@ window.ChatLayout.setMessages('contact-a', [
 - [语音](../../docs/05-voice.md)、[聊天图片](../../docs/06-album.md)、[消息操作](../../docs/07-selection.md)。
 - [聊天管理与工具抽屉](../../docs/10-chat-tools.md)：记录查找、片段收藏与上下文用量。
 
-模板仍是前端起点。登录、持久化、私有媒体授权、可靠投递和生产服务需要自行实现。使用项目的 [MIT License](../../LICENSE)，Star 提示不要求提供账号、登录或任何使用数据。
+模板仍是前端起点。登录、持久化、私有媒体授权、可靠投递和生产服务需要自行实现。使用项目的 [MIT License](../../LICENSE)。
