@@ -73,7 +73,7 @@
   function renderConversations() {
     let rows = conversations;
     if (activeGroup === 'group') rows = groups;
-    else if (activeGroup !== 'chat' && activeGroup !== 'all') rows = conversations.filter(item => item.group === activeGroup);
+    else if (activeGroup !== 'chat') rows = conversations.filter(item => item.group === activeGroup);
     card.replaceChildren(...rows.map(item => rowButton(item, activeGroup === 'group')));
     if (!rows.length) {
       const empty = document.createElement('div'); empty.className = 'conversation-empty';
@@ -159,7 +159,11 @@
   card.addEventListener('click', event => {
     const row = event.target.closest('.conversation-row');
     if (!row) return;
-    if (row.dataset.groupId) { activeGroup = row.dataset.groupId; renderConversations(); }
+    if (row.dataset.groupId) {
+      activeGroup = row.dataset.groupId;
+      document.querySelectorAll('.group-tab').forEach(item => item.classList.toggle('is-active', item.dataset.group === 'group'));
+      renderConversations();
+    }
     else openConversation(row.dataset.conversationId);
   });
   document.querySelectorAll('.group-tab').forEach(tab => tab.addEventListener('click', () => {
@@ -187,11 +191,7 @@
   });
   document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
     const action = button.dataset.action;
-    if (onAction) onAction({ action, conversationId: activeConversationId });
-    else {
-      status('这是界面入口，请按手册实现对应功能。');
-      if (!drawer.classList.contains('is-open')) openDrawer();
-    }
+    if (onAction && !button.hidden) onAction({ action, conversationId: activeConversationId });
   }));
   input.addEventListener('input', () => { drafts.set(activeConversationId, input.value); syncComposer(); });
   composer.addEventListener('submit', async event => {
@@ -221,6 +221,12 @@
       if (options.onAction !== undefined && typeof options.onAction !== 'function') throw new TypeError('onAction must be a function');
       if (options.onSend) onSend = options.onSend;
       if (options.onAction) onAction = options.onAction;
+      if (options.actions !== undefined) {
+        if (!Array.isArray(options.actions) || (options.actions.length && !onAction)) throw new TypeError('actions require onAction');
+        document.querySelectorAll('[data-action]').forEach(button => {
+          button.hidden = !options.actions.includes(button.dataset.action);
+        });
+      }
       if (options.projectUrl !== undefined) {
         const link = document.querySelector('#project-star-link');
         link.hidden = true; link.removeAttribute('href');

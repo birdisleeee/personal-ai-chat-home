@@ -1,6 +1,6 @@
 ---
 name: chat-home-builder
-description: Build a personal AI chat frontend from the bundled Chat Home template, contracts and implementation guide; use for phased chat construction or adapting its message and media logic to an existing app.
+description: Build a personal AI chat frontend from the bundled standalone Chat Home frontend, contracts and implementation guide; use for phased chat construction or adapting its message and media logic to an existing app.
 ---
 
 # Chat Home Builder
@@ -9,11 +9,12 @@ description: Build a personal AI chat frontend from the bundled Chat Home templa
 
 ## 选择方式
 
+- 只需现成页面时，直接复制 [独立前端](assets/starter/frontend/README.md) 所在目录及许可证。按说明验证本机存储，已有接口时按需换回复来源。
 - 新项目：使用本 skill 的 `scripts/create-project.mjs` 输出到新的空目录。
 - 已有项目：不覆盖文件；按同一契约盘点现有实现，再逐阶段映射。
 - 仅解释：按用户问题读取相应资料，不自行启动搭建或接入服务。
 
-先核实用户目标是布局、逻辑参考、持久应用还是接入真实 Agent。未指定技术栈的新项目可沿原生模板开始，已有框架按用户选择保留。仅本次选中的聊天模块进入实现，DLC 后置。
+先核实用户目标是直接套用本机前端、仅取布局、逻辑参考、持久应用还是接入真实 Agent。未指定技术栈的新项目从 `frontend/` 开始，已有框架按用户选择保留。仅本次选中的聊天模块进入实现，DLC 后置。
 
 ## 创建新项目
 
@@ -28,19 +29,20 @@ node scripts/create-project.mjs /path/to/new-chat-home
 随后在目标目录：
 
 ```sh
+node frontend/check.mjs
 node tools/check-reference.mjs
-node templates/chat-layout/serve.mjs
+node frontend/serve.mjs
 ```
 
 ## 执行路线
 
 先读目标项目的 `AGENTS.md` 和 `AGENT_GUIDE.md`，再按当前阶段读对应章节。不要把所有文档同时加载。
 
-1. M0：跑通模板和会话草稿隔离，记录真实范围。
+1. M0：跑通独立前端的分段、刷新、会话与草稿隔离，记录真实范围。只需布局时另选内存模板。
 2. M1：按契约建立消息域，历史和事件共用归并，UI 使用该状态。
 3. M2：实现受理、持久历史、输入状态查询与幂等事务。
 4. M3：实现有序片段、回合终态、outbox 和不明回执核对。
-5. M4：按需实现语音、图片、表情、选择、小票、外观与抽屉。
+5. M4：复用本机语音、图片、表情、选择、收藏、外观与抽屉，按需增加服务端能力和独立小票。
 6. M5：接用户自己的 Agent 运行环境，验证真实收发与目标设备。
 
 每阶段更新目标项目 `build-state.json` 的证据、缺口和下一步。参考检查通过不能替代数据库重启、业务幂等、真实媒体或真实 Agent 验收。

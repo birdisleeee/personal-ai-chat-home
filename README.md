@@ -1,54 +1,54 @@
 [中文](README.md) | [English](README.en.md)
 
-# Chat Home · 个人 AI 聊天前端搭建手册
+# Chat Home · 个人 AI 聊天前端与搭建手册
 
-面向个人AI聊天前端、AI陪伴聊天前端和聊天界面前端的开源搭建手册，附可直接使用的零依赖页面模板、设计说明、数据结构和关键算法示例。
+给自己的 Agent 搭一个日常聊天的「家」。下载就能打开，名字、颜色和回复来源由你决定。前端使用原生 HTML、CSS 和 JavaScript，无需安装依赖或构建。
 
-想给自己的 Agent 搭一个可以日常聊天的“家”，可以先使用现成界面，再按模块补齐消息、语音、图片、表情和聊天工具。名称、称呼、布局与关系定义由你自己决定。
+**[下载单文件 HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home.html)**　·　**[下载可修改的前端 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home-frontend.zip)**　·　[搭建手册](BUILDING.md)　·　[交给编码 Agent](AGENT_GUIDE.md)
 
-主线是一套完整的日常聊天体验：会话管理、消息收发、分段表达、文字／语音／表情／图片、消息选择与收藏、聊天图片、外观和上下文用量。名字、配色、布局、称呼及关系定义都由你决定。文中的人物、消息和资源编号均为虚构教学样本。
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 马上试用 | 下载 HTML，用浏览器打开。发送「分段」，观察文字、表情、文字，再刷新查看记录 |
+| 套到自己的项目 | 解压前端 ZIP，双击 `index.html`，修改 [config.js](frontend/config.js) 和 [style.css](frontend/style.css) |
+| 让模型回复 | 有兼容的文字接口时，按 [前端使用说明](frontend/README.md) 配置本机服务。已有后端可直接替换 `reply` 回调 |
+| 只取轻量布局 | [原版布局模板](templates/chat-layout/README.md) 保留双头像、气泡与分组，使用内存数据，刷新重置 |
+| 继续开发可靠聊天服务 | [搭建 Skill](skills/chat-home-builder/SKILL.md) 附独立前端、契约与回放，按 [阶段说明](AGENT_GUIDE.md) 接续 |
 
-日记、打卡、兴趣花园、共读、独立记忆展示等放在 [DLC 扩展区](dlc/README.md)，不作为搭建聊天的前置条件。
+## 打开后能用什么
 
-项目提供可运行的界面模板、局部算法与架构手册。身份认证、可靠消息服务、长期存储、真实 ASR／TTS 和 Agent 接线需要在自己的应用中实现；WebSocket 章节只介绍边界。示例使用原生 JavaScript 和 CSS，方便迁移到自己的框架。
+<img src="assets/chat-home.png" width="300" alt="Chat Home 手机聊天页面，虚构的手账对话与本机图片、表情、语音入口">
 
-## 让编码 Agent 按步骤搭建
+- **会话与记录**　新建、改名、分组、切换会话，分别保存草稿、聊天记录和配色。
+- **消息与收藏**　按段显示回复，搜索并跳回原消息，多选复制文字、收藏和取消收藏。
+- **图片与语音**　查看当前会话相册、保存图片、复用自制表情包、录音、试听和播放。
 
-现在将搭建手册、Agent 实施说明和搭建 skill 放在同一个项目中：
+默认「本地示例」用固定规则回复，离线可用。记录保存在当前浏览器。启用本机文字代理后，模型会收到当前聊天最近 20 条文字（含本次），图片、语音和表情包留在本机。真实 Agent 的工具与记忆、跨设备同步、语音转写和合成需要自己的服务。详见 [功能范围](BUILD_STATUS.md)。
 
-- [BUILDING.md](BUILDING.md)：给人的完整搭建路线、创建命令与完成标准。
-- [AGENT_GUIDE.md](AGENT_GUIDE.md)：告诉 Agent 各阶段读什么、写什么、怎样验证和接续。
-- [chat-home-builder skill](skills/chat-home-builder/SKILL.md)：自带离线资料与空目录创建器，复制整个技能目录后仍可独立使用。
-- [契约与逻辑回放](contracts/README.md)：共同的数据约定、应用端口与固定事件的预期结果。
-- [BUILD_STATUS.md](BUILD_STATUS.md)：明确模板、逻辑参考、持久应用和真实接入的完成度。
+如果用它搭起了自己的聊天空间，记得在 [GitHub](https://github.com/birdisleeee/personal-ai-chat-home) 点一个 **Star**。
 
-克隆本仓库后，可以先创建自己的项目：
+## 从源码启动
 
-```sh
-node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
-cd ../my-chat-home
-node tools/check-reference.mjs
-```
-
-这能直接运行模板与逻辑参考。Agent 再依据实施说明完成自己的持久聊天和真实接入；不能把一组参考检查当作整套应用已经开箱接通。
-
-如果这份手册或模板帮你搭起了自己的聊天页面，请记得在 [GitHub](https://github.com/birdisleeee/personal-ai-chat-home) 点一个 **Star**，支持后续维护。
-
-<img src="assets/chat-template.png" width="320" alt="使用虚构数据的手机聊天页面模板预览">
-
-## 先用现成的聊天界面
-
-[聊天页面模板](templates/chat-layout/README.md) 可直接作为构建起点：已有会话列表、分组、聊天详情、双头像顶栏、文字气泡、输入区和右侧菜单。零第三方依赖，双击 [index.html](templates/chat-layout/index.html) 即可打开。
-
-也可以克隆后在本机预览：
+下载仓库后，直接打开 `frontend/index.html`，或使用 Node.js 22+ 运行以下命令。固定地址便于下次找回相同浏览器中的记录。
 
 ```sh
 git clone https://github.com/birdisleeee/personal-ai-chat-home.git
 cd personal-ai-chat-home
-node templates/chat-layout/serve.mjs
+node frontend/serve.mjs
 ```
 
-按终端打印的本机地址预览。模板中的消息、草稿与发送交互只在内存里演示；真实功能按下面各章逐步接入。
+访问终端打印的 `http://127.0.0.1:4317/`。如果只下载了前端 ZIP，在解压目录运行 `node serve.mjs`。停止时按 Ctrl+C。
+
+## 让编码 Agent 按步骤搭建
+
+把仓库交给编码 Agent，或安装整个 [chat-home-builder](skills/chat-home-builder) 目录。下面这段可以直接发给它。
+
+```text
+先读 AGENTS.md 和 AGENT_GUIDE.md，复用 frontend/，保留现有会话与草稿隔离。
+先用本地示例验证分段、刷新恢复、搜索、多选和媒体，再按我的需求修改配色与回复来源。
+不要给我放还不能使用的按钮。把已验证的功能、缺口和下一步写到 build-state.json。
+```
+
+按 [搭建手册](BUILDING.md) 可以创建独立项目、运行 [契约回放](contracts/README.md)，或将前端迁到已有应用。主线专注于聊天。[DLC](dlc/README.md) 中的日记、打卡、花园和共读按需阅读，前端运行不依赖它们。
 
 ## 从哪里开始
 

@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "0.2.0",
+  "contentVersion": "0.3.0",
   "files": [
     {
       "path": ".gitattributes",
@@ -14,23 +14,23 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 1234,
-      "sha256": "21b5ff17a528293f85eb9ebee0766c0f2485ded496efd6d469df1ea63a9f4d3c"
+      "bytes": 1337,
+      "sha256": "e224fd0fe332644f9a810fdf973ced53b12596f22259aa00892a2baeb89e07fa"
     },
     {
       "path": "AGENT_GUIDE.md",
-      "bytes": 6926,
-      "sha256": "e5a26ba5a49e31e17dc7e8e7d3095db72a5ad56499b954f71665fb36547d6d6b"
+      "bytes": 8766,
+      "sha256": "edf231c5741c9db34e26e82c00e73ae5081a581238e42bd680c4fc717a267c2c"
     },
     {
       "path": "BUILDING.md",
-      "bytes": 3962,
-      "sha256": "ea700f2ca2dee70036a78d26ec8356e4f8e6445b44b455b3f3ae8a781caab885"
+      "bytes": 7428,
+      "sha256": "76277bd2afb89975dda9c0e673b75627cbb8b4260ec5dcb2af45fbd7b0b3518a"
     },
     {
       "path": "BUILD_STATUS.md",
-      "bytes": 1466,
-      "sha256": "7af45d0f7bef32297e74e77a673b39602d8a5eb86d2a7cad60b6bf10b5bc46fd"
+      "bytes": 1690,
+      "sha256": "ba2ed176dda606dde8e6990db1635b421f67b80f1ca98574e7ff46bfd22d3ff8"
     },
     {
       "path": "LICENSE",
@@ -39,13 +39,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 558,
-      "sha256": "bb861bae095c00ce018bd9b4c9db2c71766284e21ff9ac4f6cf4c74a4a9e1cd1"
+      "bytes": 708,
+      "sha256": "200712225f9d658c2076f2459fd75b3f92f722321b9d05431d2666f63cb7658b"
     },
     {
       "path": "build-state.json",
-      "bytes": 705,
-      "sha256": "95453b95566ba5ff1401ee4fff094d5d2ad604c9876c542a81404759f1ebbd8c"
+      "bytes": 730,
+      "sha256": "449447b37c93fdb5de946a94511f9307c2e8a40395dc9cbf4c2ccfb39740c390"
     },
     {
       "path": "contracts/README.md",
@@ -74,8 +74,8 @@
     },
     {
       "path": "dlc/README.md",
-      "bytes": 1203,
-      "sha256": "8998c7596fa6766a035ce84d4b712cd93a52fbe38264d79778ea1e05ced990aa"
+      "bytes": 1124,
+      "sha256": "61818c3d1bbccdf091fa71e9a7912835f0f6178f12890e517373c0e876f940d4"
     },
     {
       "path": "dlc/examples/check-projects.mjs",
@@ -89,13 +89,13 @@
     },
     {
       "path": "docs/00-start.md",
-      "bytes": 2793,
-      "sha256": "7e0c5d8797d83d71d3fee9b1de841e13198a35785e932d9c2047bf7f62257219"
+      "bytes": 2861,
+      "sha256": "b1790936bb07e34c5a5be7add0c35dce1ec0d51f9fcff4951ff8322bc929d358"
     },
     {
       "path": "docs/01-architecture.md",
-      "bytes": 4333,
-      "sha256": "3bd40ecfbcf1415ed457702e22444649f6dac079245903900bf59c66c47a0334"
+      "bytes": 4508,
+      "sha256": "45856f1cdacc2f1fabbadd015eef56cfb0f222fe03339de549000d755f3bfb25"
     },
     {
       "path": "docs/02-messages.md",
@@ -154,8 +154,8 @@
     },
     {
       "path": "docs/13-build-with-agent.md",
-      "bytes": 3124,
-      "sha256": "6db668282d12594ff52149e1579fe2979609b808502d64579d55e11718c6da5f"
+      "bytes": 2667,
+      "sha256": "61348dd948603d521a117a1a3712630935af91b2c9ded0b5591fc21f720621ab"
     },
     {
       "path": "examples/chat-tools.mjs",
@@ -193,24 +193,64 @@
       "sha256": "f4e8b39d165c8992b08c3ae4625203d38df17b21cab0c170fa6195f32eb36bad"
     },
     {
+      "path": "frontend/README.md",
+      "bytes": 7252,
+      "sha256": "a31b53af7698be6f1d851b514490a76cb61d8e5a8ef1afc8f61ea898f1b2d533"
+    },
+    {
+      "path": "frontend/app.js",
+      "bytes": 26691,
+      "sha256": "37e7a107b5e1a26db56a930c4b120d0e04c35ea6f9273e0ed84bb48706b2004e"
+    },
+    {
+      "path": "frontend/check.mjs",
+      "bytes": 3078,
+      "sha256": "d71baea3529d0808f0cabd97fb56b92c0a58294ad7995b812803eb9e0bea581c"
+    },
+    {
+      "path": "frontend/config.js",
+      "bytes": 335,
+      "sha256": "942e2c5e6fb02e0c5469ce39eaab038f82bdbf061f29372505c27b4ade60a38c"
+    },
+    {
+      "path": "frontend/index.html",
+      "bytes": 4231,
+      "sha256": "6923bd107e278368ae84ec2a8900f7a39967e598611a5c1d813b83b22201267d"
+    },
+    {
+      "path": "frontend/serve.mjs",
+      "bytes": 4501,
+      "sha256": "1e63895ea8bb149e4dd1ed428a97d88112cd8c87b63d532e6ef3e7e0e3a4250a"
+    },
+    {
+      "path": "frontend/store.js",
+      "bytes": 1715,
+      "sha256": "436f155516f6af936757475d5531262572354af69febf5a035fb9ee6432fbf2a"
+    },
+    {
+      "path": "frontend/style.css",
+      "bytes": 11347,
+      "sha256": "3f7693afa94f8c21633e1c8e01a7bd513dfa778b718bbfab374ab495cd309c85"
+    },
+    {
       "path": "llms.txt",
-      "bytes": 292,
-      "sha256": "4bd9bdff3079ab33213dfeb910e6126b86095ee55f4657ab4e660884e2eaf4fd"
+      "bytes": 329,
+      "sha256": "2816dbb0b5a38568ca3bdaa3126b220fcc917660c1dcc119780b353108c84acc"
     },
     {
       "path": "templates/chat-layout/README.md",
-      "bytes": 4273,
-      "sha256": "365ec6759342980348c11eedc730103d3d8a06672ae11c361258233596c440e1"
+      "bytes": 4331,
+      "sha256": "2777c691d50202ba1eaae91513e5a07031871108ce5a19d42bc4045eafcd4fef"
     },
     {
       "path": "templates/chat-layout/app.js",
-      "bytes": 12390,
-      "sha256": "2083a7afb85d5691a28be919f99e544aa98f80b59a1e2f9d1184955e37cf7b28"
+      "bytes": 12723,
+      "sha256": "3c47ae02466b60e6564a23b51f6f6e358a4b969fc811dcc1b6117ff78f7754cf"
     },
     {
       "path": "templates/chat-layout/index.html",
-      "bytes": 5513,
-      "sha256": "20eec9727284bd9d3b4ffb8b344cb5767a0e7e1dce7e04def09814e81536a210"
+      "bytes": 4484,
+      "sha256": "c6704f715b639e49d1b164220919cd210d9fda3bf8c1d3c50afe82760d05d070"
     },
     {
       "path": "templates/chat-layout/serve.mjs",
@@ -219,8 +259,13 @@
     },
     {
       "path": "templates/chat-layout/styles.css",
-      "bytes": 13328,
-      "sha256": "6dfc69f5486965ee061b544d4b441c258481f794c7bdb260548b8cea718c668c"
+      "bytes": 12002,
+      "sha256": "de17cf043e3c5ef8c13bb8b2388bfdd58ab50768927e829ec9741321aeea7568"
+    },
+    {
+      "path": "tools/build-html.mjs",
+      "bytes": 1227,
+      "sha256": "c290cd46820309274b3d4e0ade18a8b45fbee8b50aa1addce083133f366022a4"
     },
     {
       "path": "tools/check-reference.mjs",

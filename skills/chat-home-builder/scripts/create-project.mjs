@@ -42,5 +42,5 @@ for (const file of manifest.files) {
   fs.writeFileSync(destination, fs.readFileSync(path.join(sourceRoot, file.path)), { flag: 'wx' });
 }
 console.log(JSON.stringify({ status: 'starter-created', destination: target, files: seen.size,
-  next: ['Read AGENT_GUIDE.md', 'node tools/check-reference.mjs', 'node templates/chat-layout/serve.mjs'],
-  scope: 'runnable layout and reference kit; persistent application and own Agent remain implementation work' }, null, 2));
+  next: ['Read AGENT_GUIDE.md', 'node frontend/check.mjs', 'node tools/check-reference.mjs', 'node frontend/serve.mjs'],
+  scope: 'standalone local chat frontend and reference kit; server-side delivery and real Agent require separate verification' }, null, 2));

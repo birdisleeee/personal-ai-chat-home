@@ -1,5 +1,6 @@
 # Chat Home 项目入口
 
+- [独立前端](frontend/README.md)
 - [Agent实施说明](AGENT_GUIDE.md)
 - [搭建手册](BUILDING.md)
 - [当前范围](BUILD_STATUS.md)

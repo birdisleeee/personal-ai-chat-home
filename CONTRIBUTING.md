@@ -16,10 +16,12 @@
 ## 验证
 
 ```sh
-node examples/check.mjs
+node frontend/check.mjs
+node tools/check-reference.mjs
+node tools/package-skill.mjs --check
 ```
 
-该命令验证纯逻辑及少量模拟 DOM 下的行为。浏览器片段在集成后另测；手机触摸、录音、自动播放、键盘和安全区域需要真实设备验收。
+这些命令分别检查本机静态文件与模拟文字接口、参考回放及 Skill 资料一致性。更新前端、文档或示例后，用 `node tools/package-skill.mjs --write` 同步，再检查变更。浏览器片段在集成后另测；手机触摸、录音、自动播放、键盘和安全区域需要真实设备验收。
 
 ## 许可证与素材
 

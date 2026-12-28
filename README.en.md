@@ -1,58 +1,34 @@
 [中文](README.md) | [English](README.en.md)
 
-# Chat Home — Personal AI Chat Frontend & Companion UI
+# Chat Home · Personal AI Chat Frontend & Companion UI
 
-A personal AI chat frontend starter and architecture handbook for building a chat space around your own Agent. Start with a runnable, dependency-free HTML/CSS/JavaScript template, then add the message and media features you need.
+**[Download one HTML file](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home.html)** · **[Download editable frontend ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.3.0/Chat-Home-frontend.zip)** · [Build manual](BUILDING.md) · [Agent guide](AGENT_GUIDE.md)
 
-个人AI聊天前端 · AI陪伴聊天前端 · 聊天界面前端 · 个人AI前端 · AI陪伴
+Open the HTML in a browser or unzip the frontend and open `index.html`. No package installation or build step. Try sending `分段` to see a local reply with two text bubbles and a sticker. Reload to check that your browser retains the conversation.
 
-If this handbook or template helps you build your own chat page, please **[give the project a Star](https://github.com/birdisleeee/personal-ai-chat-home)**.
+<img src="assets/chat-home.png" width="300" alt="Mobile Chat Home frontend showing an example conversation">
 
-<img src="assets/chat-template.png" width="320" alt="Mobile chat UI template with fictional contacts and messages">
+The [standalone frontend](frontend/README.md) saves conversations, drafts, groups, favorite messages and themes in this browser. Search and jump to a message, select and copy text, browse photos, add custom stickers or record and play audio. Recording needs a compatible browser and microphone permission. The default replies are scripted offline examples. Media stays local.
 
-## Build a place for everyday conversations
+## Use your own text service
 
-A chat space involves more than a text box: replies need stable order, media needs clear states, and new messages should respect the reader's position. This project documents those decisions and provides small examples you can adapt to your own stack.
+From the repository root with Node.js 22+, run `node frontend/serve.mjs` and open the printed loopback address. For a compatible non-streaming chat completions endpoint, set `CHAT_ENDPOINT` to its full URL, `CHAT_MODEL` to your model name and optionally `CHAT_KEY` in the server environment. Restart and reload. The server sends the last 20 text messages in the current conversation, including the new one. Keep credentials out of browser code. This server is for personal loopback use.
 
-The focus is the chat itself. Journals, check-ins, interest gardens, shared reading and separate memory views live in the optional [DLC directory](dlc/README.md). The core examples run independently of DLC.
-
-## What you can use
-
-| Part | Available here |
-| --- | --- |
-| Runnable chat layout | Conversation list, groups, overlapping avatars, chat bubbles, composer, drawer, per-conversation drafts and local demo messages |
-| Message examples | Immutable creation events, stable ordering, duplicate and conflict handling, and conversation isolation |
-| Expression examples | Explicit ordered reply parts, mixed-media design, and a conservative plain-text splitting fallback |
-| Chat tools | Remarks, groups, loaded-message search, selected text, image projections, and session-scoped context usage |
-| Architecture guides | Voice messages, transcripts, stickers, private media, saved chat slips, appearance, scroll behavior and persistence |
-
-The template is a working **local UI demo**. Authentication, durable delivery, persistent storage, live media services and Agent integration are work for your own application. The WebSocket chapter describes the boundary and does not include connection or framework-adapter instructions.
-
-The detailed handbook is currently in Chinese. The JavaScript examples use neutral identifiers and can be adapted independently.
+Alternatively, implement `window.ChatHomeConfig.reply` in [config.js](frontend/config.js) for your own app. The [frontend guide](frontend/README.md) includes callback examples. Local, model and custom modes have separate browser stores. Change the storage name when switching services within a mode. Browser data can be cleared and is not synced.
 
 ## Build with a coding Agent
-
-The [build manual](BUILDING.md), [Agent implementation guide](AGENT_GUIDE.md), [contracts and replay cases](contracts/README.md) and [portable chat-home-builder skill](skills/chat-home-builder/SKILL.md) form one build kit. The skill bundles its reference material and creates a project without network access or external dependencies.
 
 ```sh
 node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
 cd ../my-chat-home
+node frontend/check.mjs
 node tools/check-reference.mjs
+node frontend/serve.mjs
 ```
 
-The starter runs the layout and reference logic. The Agent then implements durable input acceptance, history, ordered delivery and your selected media features in stages. [BUILD_STATUS.md](BUILD_STATUS.md) separates shipped examples from application services and real Agent integration that still need implementation.
+The [portable skill](skills/chat-home-builder/SKILL.md) bundles the frontend, [contracts](contracts/README.md), examples and Chinese handbook. See [scope](BUILD_STATUS.md) for the distinction between local features and server-side delivery, authentication, media services and Agent integration. The [minimal layout template](templates/chat-layout/README.md) is also available separately. It keeps messages in memory until reload. Optional [DLC](dlc/README.md) is independent of the chat frontend.
 
-## Try the template
-
-```sh
-git clone https://github.com/birdisleeee/personal-ai-chat-home.git
-cd personal-ai-chat-home
-node templates/chat-layout/serve.mjs
-```
-
-Open the localhost URL printed by the server. It chooses a free port and binds to `127.0.0.1`. Stop it with Ctrl+C. You can also open [index.html](templates/chat-layout/index.html) directly or copy its HTML, CSS and JavaScript into your project.
-
-Read the [template guide](templates/chat-layout/README.md) for theme variables, view models and UI callbacks. Demo data lives in memory and resets on reload. The template loads no external scripts, fonts or images.
+If you use this project, please [give it a Star on GitHub](https://github.com/birdisleeee/personal-ai-chat-home).
 
 ## Read the architecture handbook
 
