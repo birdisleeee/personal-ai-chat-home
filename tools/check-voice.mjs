@@ -110,7 +110,7 @@ try {
   assert.equal(chat.length,0);
   await p.waitForSelector('#toast',{state:'hidden'});
   await shot('text-ready');
-  await named('转写结果').click();await p.fill('#content textarea','校对后');
+  await named('转写结果').click();await p.fill('#buffer textarea','校对后');
   await named('保存修改').click();await named('校对后').waitFor();
   await p.click('#send');await p.locator('#messages').getByText('收到文字',{exact:true}).waitFor();
   assert.equal(chat.length,1);

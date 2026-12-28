@@ -1,5 +1,5 @@
 'use strict';
-window.chatTools = function ({ node, button, content, show, panel, toast, currentChat, change, speechChanged, readLocal, writeLocal }) {
+window.chatTools = function ({ node, button, content, show, panel, toast, currentChat, change, uid, preferences, savePreferences, speechChanged, readLocal, writeLocal }) {
   const native = window.AndroidHome;
   const enabled = Boolean(native || window.chatHomeBridge) && !window.ChatHomeConfig.reply;
   const callbacks = new Map();
@@ -184,42 +184,11 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
       content.append(line);
     }
   }
-  function customize(chat) {
-    const custom = chat.custom || {}, fields = node('div',undefined,'fields');
-    const self=field(fields,'我的头像','','file'),peer=field(fields,'对方头像','','file');
-    const photo = field(fields,'选择本机壁纸','','file');
-    for(const file of [self,peer,photo]) file.accept='image/png,image/jpeg,image/webp';
-    const clear = field(fields,'移除壁纸',false,'checkbox');
-    const mine = field(fields,'我的气泡', custom.mine || '#747474','color');
-    const other = field(fields,'对方气泡', custom.other || '#ffffff','color');
-    const bg = field(fields,'聊天背景',custom.bg || '#f2f2f0','color');
-    const size = field(fields,'字号（12–26）',custom.size || 13,'number');
-    const radius = field(fields,'圆角（0–32）',custom.radius ?? 16,'number');
-    const opacity=field(fields,'气泡不透明度（35–100）',custom.opacity??100,'range');
-    opacity.min=35;opacity.max=100;opacity.value=custom.opacity??100;
-    const blur=field(fields,'气泡磨砂程度',custom.blur??0,'range');
-    blur.min=0;blur.max=24;blur.value=custom.blur??0;
-    content.append(fields,action('应用外观',async () => {
-      const copy=async file=>new Blob([await file.arrayBuffer()],{type:file.type});
-      for (const file of [self.files[0],peer.files[0],photo.files[0]].filter(Boolean)) {
-        if (!/^image\/(jpeg|webp|png)$/.test(file.type) || file.size>8388608) return toast('请选择 8 MiB 内的 PNG、JPEG 或 WebP');
-        (await createImageBitmap(file)).close();
-      }
-      const wallpaper=clear.checked ? null : photo.files[0]?await copy(photo.files[0]):custom.wallpaper;
-      const avatar=async(file,key)=>file.files[0]?{blob:await copy(file.files[0]),id:crypto.randomUUID()}:custom[key];
-      const faces={self:await avatar(self,'self'),peer:await avatar(peer,'peer')};
-      await change(chat.id,c => {c.custom = {mine:mine.value,other:other.value,bg:bg.value,wallpaper,
-        ...faces,opacity:+opacity.value,blur:+blur.value,
-        size:Math.min(26,Math.max(12,+size.value)),radius:Math.min(32,Math.max(0,+radius.value))};});
-      panel.close();
-    },'primary'),action('恢复默认外观',async()=>{
-      await change(chat.id,c=>{delete c.custom;});panel.close();
-    }));
-  }
+  const {customize,effective}=window.chatAppearance({node,button,field,action,content,panel,toast,change,preferences,savePreferences,uid});
   let wall;
   function paint(c) {
     const el = document.getElementById('stage');
-    const v = c.custom || {};
+    const v=effective(c);
     if (wall) URL.revokeObjectURL(wall);
     wall = v.wallpaper && URL.createObjectURL(v.wallpaper);
     el.style.backgroundImage = wall?'url("'+wall+'")':'';
@@ -240,20 +209,21 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob);
   });
-  function download(blob,label,name) {
+  function download(blob,label,name,file=false) {
     if (native) return action(label,async () => {
       const value = await dataURL(blob);
-      await call('export',{value}); toast('已保存至相册');
+      if(file){await call('exportFile',{value,name});toast('已保存至下载目录');}
+      else {await call('export',{value});toast('已保存至相册');}
     },'primary');
     const link = node('a',label);
     link.download = name; link.href = URL.createObjectURL(blob);
     panel.addEventListener('close',()=>URL.revokeObjectURL(link.href),{once:true});
     return link;
   }
-  async function screenshot(chat,items) {
+  async function screenshot(chat,items,{save,silent=false,wallpaper=false}={}) {
     if (!items.length || items.length>60) return toast('一次可选 1 至 60 条消息');
     const canvas = node('canvas'), ctx = canvas.getContext('2d');
-    const css = getComputedStyle(document.body), style = chat.custom || {};
+    const css = getComputedStyle(document.body), style = effective(chat);
     const theme = k=>css.getPropertyValue(k).trim();
     const font = (style.size||17)+'px sans-serif';
     const line = (style.size||17)*1.55;
@@ -264,14 +234,14 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
       const mine = m.role==='user';
       const color = mine?style.mine||theme('--color-accent'):style.other||'#ffffff';
       const lines = [];
-      const image = m.blob && m.kind!=='voice';
+      const image=m.blob && ['image','sticker'].includes(m.kind);
       let w=0,h=0;
       if (image) {
         const bitmap = await createImageBitmap(m.blob);
         const scale = Math.min(274/bitmap.width,260/bitmap.height,1);
         w = Math.max(1,bitmap.width*scale); h = Math.max(1,bitmap.height*scale); bitmap.close();
       } else {
-        for (const para of (m.text||'[语音]').split('\n')) {
+        for (const para of (m.kind==='file'?'[文件] '+m.name:m.text||m.transcript||'[语音]').split('\n')) {
           let s='';
           for (const ch of para) {
             if (ctx.measureText(s+ch).width>274) { lines.push(s); s=''; }
@@ -304,13 +274,23 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     canvas.width=860; canvas.height=Math.ceil(y*2); ctx.scale(2,2);
     const background = style.bg||theme('--color-bg');
     ctx.fillStyle=background;ctx.fillRect(0,0,430,y);
+    if(wallpaper && style.wallpaper) {
+      const bitmap=await createImageBitmap(style.wallpaper);
+      const height=430*bitmap.height/bitmap.width;
+      for(let top=0;top<y;top+=height)ctx.drawImage(bitmap,0,top,430,height);
+      bitmap.close();ctx.fillStyle=background+'88';ctx.fillRect(0,0,430,y);
+    }
     ctx.textBaseline='middle';ctx.font='bold 20px sans-serif';ctx.fillStyle=ink(background);
     ctx.fillText(chat.name,22,35,380);
     for (const fn of draw) await fn();
     const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if (!blob) throw new Error('canvas');
+    if(silent)return blob;
+    if(currentChat().id!==chat.id)return;
     show('聊天截图');
-    content.append(canvas,node('small','只包含所选消息，隐藏壁纸。语音显示为标签。'),download(blob,'保存长图','chat.png'));
+    content.append(canvas,node('small',wallpaper?'仅包含所选消息和当前壁纸':'只包含所选消息，隐藏壁纸。'),download(blob,'保存长图','chat.png'));
+    if(style.wallpaper)content.append(action(wallpaper?'隐藏壁纸':'显示壁纸',()=>screenshot(chat,items,{save,wallpaper:!wallpaper})));
+    if(save)content.append(action('收入小录',()=>save(blob),'primary'));
   }
   return {enabled,call,settings,customize,paint,screenshot,download,dataURL,
     garden:()=>garden().catch(problem),native:!!native,

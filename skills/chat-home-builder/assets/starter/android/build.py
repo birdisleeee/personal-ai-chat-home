@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
     build = Path(tmp)
     assets = build / 'assets'
     assets.mkdir()
-    for name in ('index.html','style.css','config.js','store.js','extras.js','voice.js','bubbles.js','app.js'):
+    for name in ('index.html','style.css','config.js','store.js','extras.js','voice.js','bubbles.js','library.js','appearance.js','media.js','delivery.js','app.js'):
         shutil.copyfile(root.parent/'frontend'/name,assets/name)
     shutil.copyfile(root.parent/'LICENSE',assets/'LICENSE.txt')
     aapt = tools / ('aapt2'+ext)

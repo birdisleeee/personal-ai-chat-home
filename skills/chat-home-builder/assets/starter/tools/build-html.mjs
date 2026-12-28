@@ -20,7 +20,7 @@ const html = read('index.html')
     assert(!/<\/script/i.test(code), 'unexpected closing script tag');
     return '<script>\n' + code + '\n</script>';
   }).join('\n') + '\n</body>');
-assert.deepEqual(scripts, ['config.js', 'store.js', 'extras.js','voice.js','bubbles.js', 'app.js']);
+assert.deepEqual(scripts, ['config.js', 'store.js', 'extras.js','voice.js','bubbles.js','library.js','appearance.js','media.js','delivery.js', 'app.js']);
 assert(html.includes('<style>') && !html.includes('src="'));
 fs.writeFileSync(out, html + '\n<!--\n' + read('../LICENSE') + '\n-->\n', { flag: 'wx' });
 console.log('Created ' + out);

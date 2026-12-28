@@ -12,6 +12,10 @@
   <script defer src="extras.js"></script>
   <script defer src="voice.js"></script>
   <script defer src="bubbles.js"></script>
+  <script defer src="library.js"></script>
+  <script defer src="appearance.js"></script>
+  <script defer src="media.js"></script>
+  <script defer src="delivery.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -67,6 +71,7 @@
       </div>
       <button id="latest" hidden>跳转到最新消息</button>
       <footer>
+        <div id="queue" hidden aria-label="等待发送的消息"></div>
         <div id="notice" role="status" hidden></div>
         <div id="selection" hidden>
           <span></span><button id="shot">截图保存</button><button id="save">收入小录</button><button id="copy">复制</button><button id="cancel">退出</button>
@@ -74,6 +79,7 @@
         <div id="tray" hidden>
           <button id="emoji"><svg><use href="#smile"/></svg>表情包</button>
           <button id="attach"><svg><use href="#photo"/></svg>图片</button>
+          <button id="document-file"><svg><use href="#folder"/></svg>文件</button>
           <button id="album"><svg><use href="#folder"/></svg>相册</button>
         </div>
         <form id="composer" class="composer">

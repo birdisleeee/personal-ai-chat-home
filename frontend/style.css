@@ -423,3 +423,54 @@ dialog.conversation-menu h2 {font-size:17px}
 #speech-config summary{cursor:pointer;font-weight:600;line-height:2}
 #speech-config[open] summary{margin-bottom:12px}
 #speech-config .fields {display:grid;gap:10px}
+
+/* Conversation tools use the active chat's colors and existing dialog surface. */
+#content .tool-line,.tool-line {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#content .tool-line button,.tool-line button{font-size:13px;padding:8px 9px}
+#content .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+#content .days button{justify-content:center;padding:0;min-height:36px;border-radius:50%;font-variant-numeric:tabular-nums}
+#content .days button:not(:disabled){font-weight:600;background:var(--color-accent-soft)}
+#content .days button[aria-pressed=true],#content .stickers button[aria-pressed=true]{background:var(--ink);color:white}
+#content .days button:disabled{opacity:.44}
+#content .result.snippet{display:grid;grid-template-columns:66px minmax(0,1fr);gap:12px}
+.snippet img{width:66px;height:86px;object-fit:cover;object-position:top;border-radius:8px}
+.snippet-picture{max-width:100%;overflow:auto}
+#content .zoomed{max-height:none;cursor:zoom-out}
+#content .image-field{padding-bottom:8px;border-bottom:1px solid var(--line)}
+#content .crop-thumb{width:65px;cursor:pointer;margin-top:6px}
+#content .round,.crop-dialog .round{border-radius:50%}
+.crop-dialog{width:min(92vw,410px);text-align:center;overflow:auto}
+.crop-dialog canvas{display:block;margin:12px auto;max-height:50dvh;max-width:100%;touch-action:none;cursor:grab;background:#ddd;border-radius:12px}
+.crop-dialog input{width:100%;margin:16px auto;accent-color:var(--ink)}
+.crop-dialog button,.inline-editor button{min-height:38px;padding:5px 10px;border-radius:12px}
+.crop-dialog .primary,.inline-editor .primary{color:white;background:var(--ink)}
+#buffer .inline-editor{width:min(90%,430px);display:grid;padding:9px 12px;background:var(--color-surface);border-radius:16px;gap:6px}
+.inline-editor .danger{color:#af3c34}
+.inline-editor textarea{width:100%;min-height:58px;max-height:28dvh;padding:9px 12px;border-radius:10px;font:inherit;font-size:16px;resize:none;border:1px solid var(--line)}
+#content .stickers button{display:flex;flex-direction:column;gap:3px;padding:6px;min-width:0}
+#content .stickers button[aria-pressed=true] small{color:inherit}
+#content .stickers small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#buffer .pending-sticker{font-size:29px}
+.attachment-list{display:flex;gap:8px;flex-wrap:wrap;max-height:38dvh;overflow:auto}
+.attachment-list img{object-fit:cover;aspect-ratio:1;width:calc((100% - 16px)/3);border-radius:10px}
+.attachment-list img:only-child{width:100%;aspect-ratio:auto;object-fit:contain;max-height:38dvh}
+.file-card{display:grid;grid-template-columns:1fr;white-space:normal;text-align:left;gap:4px;min-width:0;overflow-wrap:anywhere}
+.file-card small{opacity:.8}
+.attachment-list .file-card{width:100%;padding:10px;background:#00000006;border-radius:10px}
+#content .files button{display:grid;width:100%;gap:6px;border-bottom:1px solid var(--line);border-radius:0}
+#buffer .file-card small{color:inherit}
+#notice button{text-decoration:underline;margin-left:10px}
+#queue{display:grid;max-height:23dvh;gap:4px;overflow:auto;padding:8px 14px;background:var(--color-surface)}
+.queued{display:flex;align-items:center;gap:10px;font-size:13px}
+.queued span{flex:1;white-space:nowrap;min-width:0;text-overflow:ellipsis;overflow:hidden}
+.queued button{min-height:36px;font-size:12px;padding:4px}
+.bubble .md-heading {display:block;font-size:1.1em;margin-bottom:.35em}
+.bubble blockquote{border-left:3px solid currentColor;padding-left:10px;margin:6px 0;opacity:.88}
+.bubble .table-wrap,.bubble pre{overflow-x:auto;max-width:100%;margin:6px 0}
+.bubble pre{white-space:pre;padding:9px;border-radius:9px;background:#00000015}
+.bubble table{border-collapse:collapse;white-space:nowrap;overflow-wrap:normal}
+.bubble th,.bubble td{border:1px solid currentColor;padding:6px 10px}
+.bubble th{background:#0000000c}
+.bubble a{color:inherit;text-decoration:underline}
+.bubble code{font-size:.94em}
+@media(max-width:360px){#tray button{padding-inline:6px}#content .tool-line button{padding-inline:6px}}

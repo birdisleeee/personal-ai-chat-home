@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "0.5.0",
+  "contentVersion": "0.6.0",
   "files": [
     {
       "path": ".gitattributes",
@@ -19,18 +19,18 @@
     },
     {
       "path": "AGENT_GUIDE.md",
-      "bytes": 10510,
-      "sha256": "c695341d02aead2d3f11c4d42cfa3b23dd8b8121fadffce882f392f8a8f356c2"
+      "bytes": 10681,
+      "sha256": "d4e932c973612233e370dba84be3ad31a0da366ab7f70fe74df25b9a1e865078"
     },
     {
       "path": "BUILDING.md",
-      "bytes": 8261,
-      "sha256": "78cffd5145c7a5c86b92b3dcc886c17a5e95e1b131a4bc4ca4d97b634fa5f4b4"
+      "bytes": 8423,
+      "sha256": "666db88e45d03622ae2226ee2b02fa9bb65657036b9a92a3b1154dbeafa504c4"
     },
     {
       "path": "BUILD_STATUS.md",
-      "bytes": 1664,
-      "sha256": "e97c0164ff28e19b91ccad86997bcfdcb051210c059e52e0d3a082619029f5e0"
+      "bytes": 1766,
+      "sha256": "7d4516ec33ac8ab5f10b2058495a1ae197e1188cc91ea9be1c796a152d87eebf"
     },
     {
       "path": "LICENSE",
@@ -45,17 +45,17 @@
     {
       "path": "android/AndroidManifest.xml",
       "bytes": 1413,
-      "sha256": "756673d80c0f2a905f9a6d446c32d39f397925cdb5bd7f2c9337a9d8e89cc53c"
+      "sha256": "9c3de93547542a09117dcb4ce3bf9e188bdc648d484b25f05de259a742ec2214"
     },
     {
       "path": "android/README.md",
-      "bytes": 2553,
-      "sha256": "e3630c9699710cde467a1de755696b609ee640876054bfcba90e561a5d9b6258"
+      "bytes": 2662,
+      "sha256": "f130044fafa8c2a37ac57422801b148617b7ecf1e1e04dbf7d581a7c4dc11d3c"
     },
     {
       "path": "android/build.py",
-      "bytes": 2519,
-      "sha256": "b05ca27e9c115944571b3ff41b41aae8846ae43f665c6ed9c2ffb826c3b5593a"
+      "bytes": 2573,
+      "sha256": "5e5a38155535c744d0bac6884c8346a16186aa3396a0d944c137b0c83e8aa171"
     },
     {
       "path": "android/res/drawable/icon.xml",
@@ -74,13 +74,13 @@
     },
     {
       "path": "android/src/Home.java",
-      "bytes": 17260,
-      "sha256": "2e264ca5f963fa8092d7a433b685ae1f9c2b1258dffb920a383ae173a0d06f81"
+      "bytes": 17855,
+      "sha256": "f2275e1b225272bdb857b8057bbb745c1e70bc1c95f9ac8f0b2b6bcdd6d28ee0"
     },
     {
       "path": "android/src/Main.java",
-      "bytes": 8242,
-      "sha256": "c9f09df69a56ee56478c5bdeda9bcbf2ffad61d9a8815630e4feb22f4ed5a5e3"
+      "bytes": 10672,
+      "sha256": "6c563b64e2c96392dc352d8d4fb80cb1700200ec37119ca1f465fa70cb306406"
     },
     {
       "path": "build-state.json",
@@ -234,13 +234,18 @@
     },
     {
       "path": "frontend/README.md",
-      "bytes": 11793,
-      "sha256": "91c2c434779034ce6075adacd015d72e6b0d90d797eefddc19b34422feec6897"
+      "bytes": 14183,
+      "sha256": "2914e9fa54297c4b776f54f84e97bf87c0ee8efcca310ba66e30281ca55ecbb5"
     },
     {
       "path": "frontend/app.js",
-      "bytes": 44049,
-      "sha256": "f367a646494af73680389de49514100b403f87a083b8ff9901e15450b3a37e90"
+      "bytes": 47595,
+      "sha256": "46d450e4616d9b56be5295b5f260ad744045cdbcd59e0a30f77e9872d3bbeb69"
+    },
+    {
+      "path": "frontend/appearance.js",
+      "bytes": 7354,
+      "sha256": "2047319e7dd6a65f108ad8c6055d6eede8409c715d231cb5c2588258d8372333"
     },
     {
       "path": "frontend/bubbles.js",
@@ -249,8 +254,8 @@
     },
     {
       "path": "frontend/check.mjs",
-      "bytes": 11434,
-      "sha256": "e7c72e795c669325295a3ac04b53ed32a7971779a45b10caf8529658cc641b26"
+      "bytes": 13036,
+      "sha256": "b69c16b52e9cbdb92f802f849245b3d0777336e9671b8da48b07c985887b9a6c"
     },
     {
       "path": "frontend/config.js",
@@ -258,19 +263,34 @@
       "sha256": "5c29d44fb835251bfbae2ea75d3ccdd6f20cd80dce1f23b9accdb3496c0208a7"
     },
     {
+      "path": "frontend/delivery.js",
+      "bytes": 6727,
+      "sha256": "fd5f8657bcafb13099a71d945fd30d7105844581805fb9475eabc5e1001a2736"
+    },
+    {
       "path": "frontend/extras.js",
-      "bytes": 17917,
-      "sha256": "d9b520cd22eea256e75c387b033200d5d005af8e6a879d6132f190f99526da0c"
+      "bytes": 16646,
+      "sha256": "b2fa8ac3cb476ef92f69de672307f47408790e8b38b0824a2eed8374778a16b7"
     },
     {
       "path": "frontend/index.html",
-      "bytes": 7001,
-      "sha256": "591733c5525f3b54b838f0e19823ce485cd5b5b5daa49a5c1ff6f162c1df4de3"
+      "bytes": 7333,
+      "sha256": "199796adb9484b6efb8ea99b3d8a2ae536a2e299f7fd811571ff195453770e2f"
+    },
+    {
+      "path": "frontend/library.js",
+      "bytes": 8248,
+      "sha256": "c5dc3db68e6547545fe4ccbd8b0a9cafad42cc524c9d12a65aaaf6ff943db634"
+    },
+    {
+      "path": "frontend/media.js",
+      "bytes": 11964,
+      "sha256": "72fc4825eefc52e786df5724c82d051953993e6f9db0b96392a602b78985764f"
     },
     {
       "path": "frontend/serve.mjs",
-      "bytes": 20387,
-      "sha256": "de203aa5df65e7b7742b6510c0920b9632553139e64833f300273105c06040e0"
+      "bytes": 22697,
+      "sha256": "f896fdc58fb0806d400923f46e116b6ad9b3792e565cd7c16581fc5676239afe"
     },
     {
       "path": "frontend/start.cmd",
@@ -284,8 +304,8 @@
     },
     {
       "path": "frontend/style.css",
-      "bytes": 26982,
-      "sha256": "159b5f120c7147d9a70225395c22526ac4189fa7bec4198c203d254bb10e2de0"
+      "bytes": 31087,
+      "sha256": "78342e1058e1621b7e925c66fc24775f8139475b9f35c6663fa169c77d37592a"
     },
     {
       "path": "frontend/voice.js",
@@ -324,8 +344,8 @@
     },
     {
       "path": "tools/build-html.mjs",
-      "bytes": 1264,
-      "sha256": "40ef358efc18a1d70e26b8cef91d4f1b23bfa3502cb81d86f455ab6e805f7e61"
+      "bytes": 1318,
+      "sha256": "8aefdd4334792d256f52198937f28239293091ca6fad708e76dfd0bbb0ebdf88"
     },
     {
       "path": "tools/check-reference.mjs",

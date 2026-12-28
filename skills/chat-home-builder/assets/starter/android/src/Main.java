@@ -51,7 +51,7 @@ public final class Main extends Activity {
             }
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r) {
                 String url=r.getUrl().toString(),name=url.equals(ORIGIN)?"index.html":url.startsWith(ORIGIN)?url.substring(ORIGIN.length()):"";
-                if (Arrays.asList("index.html","config.js","store.js","extras.js","voice.js","bubbles.js","app.js","style.css").contains(name)) {
+                if (Arrays.asList("index.html","config.js","store.js","extras.js","voice.js","bubbles.js","library.js","appearance.js","media.js","delivery.js","app.js","style.css").contains(name)) {
                     String type=name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":"text/javascript";
                     try {
                         HashMap<String,String> h=new HashMap<>();
@@ -68,8 +68,12 @@ public final class Main extends Activity {
                 if (chooser!=null) chooser.onReceiveValue(null);
                 chooser=cb;
                 try {
+                    boolean photos=false;
+                    if(params!=null && params.getAcceptTypes()!=null) for(String type:params.getAcceptTypes()) if(type!=null && type.startsWith("image/")) photos=true;
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),10);
+                        .setType(photos?"image/*":"*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                            params!=null && params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),10);
                 } catch(Exception e) {chooser=null;cb.onReceiveValue(null);}
                 return true;
             }
@@ -97,10 +101,40 @@ public final class Main extends Activity {
     protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
         if (code==10 && chooser!=null) {
-            Uri uri=result==RESULT_OK && data!=null?data.getData():null;
-            chooser.onReceiveValue(uri!=null && "content".equals(uri.getScheme())?new Uri[]{uri}:null);
+            ArrayList<Uri> picked=new ArrayList<>();
+            if(result==RESULT_OK && data!=null) {
+                ClipData clips=data.getClipData();
+                if(clips!=null) {
+                    for(int i=0;i<clips.getItemCount();i++) {
+                        Uri uri=clips.getItemAt(i).getUri();
+                        if(uri!=null && "content".equals(uri.getScheme())) picked.add(uri);
+                    }
+                } else if(data.getData()!=null && "content".equals(data.getData().getScheme())) picked.add(data.getData());
+            }
+            chooser.onReceiveValue(picked.isEmpty()?null:picked.toArray(new Uri[0]));
             chooser=null;
         }
+    }
+    private void exportFile(String value,String name) throws Exception {
+        String prefix="data:application/octet-stream;base64,";
+        if(!value.startsWith(prefix) || value.length()>36*1024*1024) throw new IOException();
+        byte[] bytes=Base64.decode(value.substring(prefix.length()),Base64.DEFAULT);
+        if(bytes.length==0 || bytes.length>25*1024*1024) throw new IOException();
+        String safe=name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_").trim();
+        if(safe.isEmpty() || safe.equals(".") || safe.equals("..")) safe="attachment";
+        ContentValues row=new ContentValues();
+        row.put(MediaStore.Downloads.DISPLAY_NAME,safe);
+        row.put(MediaStore.Downloads.MIME_TYPE,"application/octet-stream");
+        row.put(MediaStore.Downloads.RELATIVE_PATH,"Download/Chat Home");
+        row.put(MediaStore.Downloads.IS_PENDING,1);
+        ContentResolver r=getContentResolver();
+        Uri dest=r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,row);
+        if(dest==null)throw new IOException();
+        try{
+            try(OutputStream out=r.openOutputStream(dest)){out.write(bytes);}
+            row.clear();row.put(MediaStore.Downloads.IS_PENDING,0);
+            if(r.update(dest,row,null,null)!=1)throw new IOException();
+        }catch(Exception e){r.delete(dest,null,null);throw e;}
     }
     private void exportImage(String value) throws Exception {
         int comma=value.indexOf(',');
@@ -129,6 +163,7 @@ public final class Main extends Activity {
                 try {
                     JSONObject p=new JSONObject(raw);
                     if ("export".equals(p.getString("op"))) {exportImage(p.getString("value"));answer="{}";}
+                    else if("exportFile".equals(p.getString("op"))) {exportFile(p.getString("value"),p.getString("name"));answer="{}";}
                     else answer=home.dispatch(p).toString();
                 } catch(Exception e) {
                     String msg=String.valueOf(e.getMessage());
@@ -141,7 +176,7 @@ public final class Main extends Activity {
         }
     }
     public void onBackPressed() {
-        web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",
+        web.evaluateJavascript("(function(){var d=document.querySelector('.crop-dialog[open]')||document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",
           r->{if(!"true".equals(r))moveTaskToBack(true);});
     }
     protected void onDestroy() {

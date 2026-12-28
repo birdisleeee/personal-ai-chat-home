@@ -1,14 +1,49 @@
 'use strict';
 (async () => {
   const config = window.ChatHomeConfig;
-  let mode, scope, tools;
+  let mode, scope, tools, media, library, delivery;
+  let prefs={groups:[]}, prefStore, editing=null;
+  const currentChat=()=>chats.get(current);
+  const stamp=t=>day(t)+' '+shortTime(t);
+  async function savePreferences(fields) {
+    const next={...prefs,...fields};
+    next.revision=await prefStore.put(next);
+    prefs=next;renderList();renderRoom();
+  }
+  function latest(){stage.scrollTop=stage.scrollHeight;refreshLatest();}
+  const groups=()=>[...new Set([...(prefs.groups||[]),...[...chats.values()].map(c=>c.group).filter(Boolean)])];
+  const groupPanel=()=> {
+    show('会话分组',true);
+    const title=node('input');title.placeholder='输入分组名称';title.maxLength=18;
+    const form=node('form');form.append(title,node('button','创建','primary'));
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const name=title.value.trim();
+      if(!name)return title.focus();
+      if(groups().includes(name))return toast('已有同名分组');
+      try{await savePreferences({groups:[...groups(),name]});groupPanel();}catch(err){problem(err);}
+    };
+    content.append(form);
+    for (const name of groups()) {
+      const members=[...chats.values()].filter(c=>c.group===name);
+      content.append(node('h3',name+' · '+members.length));
+      if(!members.length)content.append(node('small','这个分组还没有会话'));
+      for(const c of members)content.append(button(c.name,()=>{panel.close();openChat(c.id);},'result'));
+      content.append(button(currentChat().group===name?'移出当前会话':'加入当前会话',async()=>{
+        try{
+          await savePreferences({groups:groups()});
+          await change(current,c=>{c.group=c.group===name?'':name;});groupPanel();
+        }catch(err){problem(err);}
+      }));
+    }
+  };
   const $ = id => document.getElementById(id);
   const panel = $('panel'), content = $('content'), stage = $('stage'), input = $('input');
   const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   const initial = name => Array.from(name)[0];
   const shortTime = date => new Date(date).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
   const day = date => new Date(date).toLocaleDateString('zh-CN');
-  const describe = m => m.text || ({ image: '[图片]', voice: '[语音]', sticker: '[表情包]' })[m.kind];
+  const describe = m => m.text || m.transcript || m.name || m.title || ({image:'[图片]',voice:'[语音]',sticker:'[表情包]',file:'[文件]'})[m.kind] || '';
   const limit = 8 * 1024 * 1024;
   let store, current, group = '', selected = null, toastTimer;
   const chats = new Map(), drafts = new Map(), pending = new Map(), writes = new Map();
@@ -91,30 +126,31 @@
   }
   function renderList() {
     const all = [...chats.values()].sort((a, b) => b.updated - a.updated);
-    const groups = [...new Set(all.map(c => c.group).filter(Boolean))];
-    if (!groups.includes(group)) group = '';
+    const names=groups();
+    if (!names.includes(group)) group = '';
     $('tabs').hidden = false;
-    $('tabs').replaceChildren(...['', ...groups].map(g => {
+    $('tabs').replaceChildren(...['', ...names].map(g => {
       const tab = button(g || '聊天', () => { group = g; renderList(); },'group-tab'+(group===g?' is-active':''));
       tab.setAttribute('aria-pressed', g === group);
       return tab;
     }));
-    $('tabs').append(button('＋ 分组',()=>editChat(false),'group-tab'));
+    $('tabs').append(button('＋ 分组',groupPanel,'group-tab'));
     const query = $('filter').value.trim().toLowerCase();
-    const rows = all.filter(c => (!group || group === c.group) && c.name.toLowerCase().includes(query)).map(c => {
+    const rows = all.filter(c => (!group || group === c.group) && [c.name,c.originalName].some(n=>n?.toLowerCase().includes(query))).map(c => {
       const row = button('', () => openChat(c.id), 'conversation-row');
       if (current === c.id) row.setAttribute('aria-current', 'true');
       const last = c.messages.at(-1);
       const face=node('span','','conversation-avatar');
       paintFace(face,c,'peer');
       const copy=node('div',undefined,'conversation-copy');
-      copy.append(node('strong',c.name,'conversation-name'),node('span',c.buffer?.length?'[待发送] '+(c.buffer.at(-1).text || '[语音]'):last?describe(last):'还没有消息','conversation-preview'));
+      copy.append(node('strong',c.name,'conversation-name'),node('span',c.buffer?.length?'[待发送] '+describe(c.buffer.at(-1)):last?describe(last):'还没有消息','conversation-preview'));
       row.append(face,copy,node('time',last?shortTime(last.time):'','conversation-time'));
       return row;
     });
     $('chats').replaceChildren(...(rows.length ? rows : [node('p', '没有匹配的会话', 'empty')]));
   }
   function openChat(id) {
+    editing=null;
     cancelRecording();
     if (current && chats.has(current) && stage.clientHeight) positions.set(current, stage.scrollTop);
     current = id;
@@ -137,6 +173,7 @@
   function picture(m) {
     const el = node('img');
     el.alt = describe(m);
+    if(m.width && m.height)el.style.aspectRatio=m.width+'/'+m.height;
     el.src = resource(m);
     return el;
   }
@@ -221,10 +258,11 @@
     if (m.kind === 'voice') {
       bubble=voiceBubble(m,chat,false);
     } else if (m.blob) {
-      const view = button('', () => preview(m));
-      view.append(picture(m));
+      const view = button('', () => media.preview(m));
+      view.append(m.kind==='file'?media.attachment(m):picture(m));
       bubble.append(view);
-    } else bubble.textContent = m.text;
+    } else if(m.kind==='text')library.rich(bubble,m.text);
+    else bubble.textContent=m.text;
     const time = node('time', (m.saved ? '★ ' : '') + shortTime(m.time) + (m.role === 'user' && m.kind !== 'text' && !m.sent ? ' · 仅本机' : ''));
     time.dateTime = new Date(m.time).toISOString();
     row.append(bubble,time);
@@ -232,10 +270,21 @@
     return row;
   }
   const atBottom = () => stage.scrollHeight - stage.clientHeight - stage.scrollTop < 52;
-  function refreshLatest() { $('latest').hidden = atBottom(); }
+  let followMedia=true;
+  function refreshLatest() {
+    followMedia=atBottom();
+    $('latest').hidden=followMedia;
+  }
+  // Received images and older records can lack dimensions until the browser decodes them.
+  if(window.ResizeObserver){
+    const mediaLayout=new ResizeObserver(()=>{
+      if(followMedia && !selected && stage.clientHeight)latest();
+    });
+    mediaLayout.observe($('messages'));mediaLayout.observe($('buffer'));
+  }
   function status() {
     const chat = chats.get(current);
-    const busy = pending.has(current) || !!chat?.wait;
+    const busy=pending.has(current) || !!editing;
     const typed=$('talk').hidden && !!input.value.trim(), count=chat?.buffer?.length||0;
     const voice=chat?.buffer?.some(p=>p.kind==='voice');
     const waiting=chat?.buffer?.some(p=>p.needsText || recognizing.has(p.id));
@@ -246,17 +295,34 @@
     $('send').setAttribute('aria-label',typed?'暂存消息':'确认发送');
     $('more').hidden=!!typed;
     $('send').title=typed?'暂存一段':'确认发送整轮';
-    for (const id of ['attach', 'record', 'emoji']) $(id).disabled = busy;
+    for (const id of ['attach','record','emoji','document-file']) $(id).disabled = busy;
     const voiceHint=waiting?(chat.buffer.some(p=>recognizing.has(p.id))?'正在转写…':'语音待处理 · 可保留语音或移除'):
       voice && chat.buffer.every(p=>!p.text)?'仅本机 · 长按可转文字 · 点 ✓ 加入聊天':'';
-    const info = busy ? (pending.get(current)==='stage'?'': '正在等待回复…') : voiceHint || (count ? '已暂存 '+count+' 段 · 点气泡修改，点 ✓ 发送' : chat?.issue);
-    $('notice').hidden = !info;
-    $('notice').textContent = info || '';
+    const info = busy ? (editing?'正在编辑 · 点保存修改完成':'') : voiceHint || (count ? '已暂存 '+count+' 段 · 点气泡修改，点 ✓ 发送' : chat?.issue);
+    const queueing=delivery.waiting(chat);
+    $('notice').hidden = !info && !queueing;
+    $('notice').textContent=info || (queueing?'正在等待回复…':'');
+    if((queueing || chat.queue?.length) && (count||typed))$('notice').textContent+=' · 本轮将排队';
+    if(chat?.issue && !count && !chat.wait && chat.issueTurn){
+      const failed=chat.messages.filter(m=>m.role==='user'&&m.turnId===chat.issueTurn);
+      if(failed.some(m=>m.sent && ['image','file'].includes(m.kind))){
+        $('notice').append(button('重新暂存附件',async()=>{
+          if(chats.get(chat.id).buffer?.length)return;
+          const pieces=failed.map(m=>({...m,id:uid(),saved:false}));
+          await delivery.stage(chat.id,pieces);
+        }));
+      }
+    }
+    delivery.paint(chat,$('queue'));
   }
   function renderRoom() {
     controls.close();
     const chat = chats.get(current);
     const top = stage.scrollTop, follow = atBottom();
+    const anchor=!follow && [...$('messages').children].find(el=>el.id && el.offsetTop+el.offsetHeight>top+135);
+    const offset=anchor?.offsetTop;
+    const focus=editing && document.activeElement===editing.area;
+    const cursor=focus?[editing.area.selectionStart,editing.area.selectionEnd]:null;
     $('name').textContent = chat.name;
     paintFace($('initial'),chat,'peer'); paintFace($('self'),chat,'self');
     $('mode').textContent = (mode==='custom'?'自定义':tools.label);
@@ -274,6 +340,7 @@
     $('messages').replaceChildren(...nodes);
     showBuffer(chat); if(selected) $('tray').hidden=true;
     $('composer').hidden = !!selected;
+    if(editing && !editing.host.isConnected)editing=null;
     $('selection').hidden = !selected;
     if (selected) {
       const items = selectedItems(chat);
@@ -281,10 +348,12 @@
       $('copy').disabled = !items.some(copyText);
       $('shot').disabled = !items.length;
       $('save').disabled = !items.length || items.some(m=>m.staged);
-      $('save').textContent = items.length && items.every(m => m.saved) ? '移出小录' : '收入小录';
+      $('save').textContent = items.length && (matchingSnippet(chat,items) || items.every(m=>m.saved && !chat.snippets?.some(s=>s.items.some(i=>i.id===m.id)))) ? '移出小录' : '收入小录';
     }
     status();
-    stage.scrollTop = follow && !selected ? stage.scrollHeight : top;
+    if(focus && editing?.area.isConnected){editing.area.focus({preventScroll:true});editing.area.setSelectionRange(...cursor);}
+    const replacement=anchor && $(anchor.id);
+    stage.scrollTop=follow && !selected?stage.scrollHeight:replacement?top+replacement.offsetTop-offset:top;
     refreshLatest();
   }
   function resizeInput() {
@@ -292,7 +361,7 @@
     input.style.height = input.scrollHeight + 'px';
   }
   // 外部接入只带同一会话、同一接入下的文字。附件必须逐次确认。
-  async function reply(chat,text,clientInputId,image,parts) {
+  async function reply(chat,{text,id:clientInputId,pieces,parts,parent}) {
     if (mode === 'local') {
       if (/表情|分段/.test(text)) return [{kind:'text',text:'先说一句。'},{kind:'sticker',text:'🌱'},{kind:'text',text:'换个气泡，接着说。'}];
       return '这句话已经记在当前会话里。\n\n试试发「分段」，看看文字和表情怎样一起出现。';
@@ -302,20 +371,38 @@
     const history = chat.messages.filter(m => (m.kind==='text' || (m.kind==='voice' && m.sent && m.text)) && m.channel===tools.config.channel &&
       m.turnId!==clientInputId && (!m.eventId || m.originKnown || m.turnId!==m.eventId))
       .slice(-19).map(m=>({role:m.role==='agent'?'assistant':'user',content:m.text}));
-    if (!image) history.push({role:'user',content:text});
-    const args = {conversationId:chat.id,clientInputId,text,history,parts};
+    const photos=pieces.filter(m=>m.kind==='image'&&!m.localOnly);
+    if (!photos.length)history.push({role:'user',content:text});
+    const args={conversationId:chat.id,clientInputId,text,history,parts};
+    if(photos.length===1)args.image=await tools.dataURL(photos[0].blob);
+    else if(photos.length)args.images=await Promise.all(photos.map(m=>tools.dataURL(m.blob)));
+    if(media.filesAllowed()){
+      if(parent)args.interruptOf=parent;
+      const files=pieces.filter(m=>m.kind==='file'&&!m.localOnly);
+      if(files.length)args.files=await Promise.all(files.map(async m=>({name:m.name,mime:m.mime,dataUrl:await tools.dataURL(m.blob)})));
+      if(chat.shareStickers===activeChannel())args.stickers=media.catalog(chat).slice(0,60).map(({id,title,meaning})=>({id,title,meaning}));
+      // Send only the explicitly selected media and their order. Never forward raw recordings.
+      args.segments=pieces.filter(m=>!m.localOnly && (m.kind!=='voice'||m.text)).map(m=>{
+        if(m.kind==='image')return {kind:'image',index:photos.indexOf(m),caption:m.text||''};
+        if(m.kind==='file')return {kind:'file',index:files.indexOf(m)};
+        if(m.kind==='sticker'){
+          const shared=args.stickers?.some(s=>s.id===m.source);
+          return {kind:'sticker',text:m.text||m.title,...(shared?{stickerId:m.source}:{})};
+        }
+        return {kind:'text',text:m.text};
+      });
+    }
     if (mode==='custom') {
-      const signal = AbortSignal.timeout(60000);
-      const timeout = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once:true }));
+      const signal=AbortSignal.timeout(60000);
+      const timeout=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
       return {reply:await Promise.race([config.reply({...args,signal}),timeout])};
     }
-    if (image) args.image = await tools.dataURL(image);
     return tools.call('chat',args);
   }
   function paragraphs(text) {
     return (text.includes('~~~') || text.includes(String.fromCharCode(96).repeat(3))?[text]:text.split(/\r?\n[ \t]*\r?\n+/)).map(s=>s.trim()).filter(Boolean);
   }
-  function normalize(value) {
+  function normalize(value,chat,channel) {
     let parts = value;
     if (typeof value==='string') {
       const split = paragraphs(value);
@@ -323,7 +410,19 @@
       parts = (split.length>128 ? [value] : split).map(text=>({kind:'text',text}));
     }
     if (!Array.isArray(parts) || !parts.length || parts.length>128) throw new Error('reply');
-    return parts.map(({kind,text,blob,dataUrl})=>{
+    return parts.map(({kind,text,blob,dataUrl,stickerId,name,expiresAt})=>{
+      if(kind==='sticker' && stickerId) {
+        const item=channel===tools.config.channel && chat.shareStickers===activeChannel() &&
+          media.catalog(chat).find(s=>s.id===stickerId);
+        return item?{kind,blob:item.blob,source:item.id,title:item.title}:{kind:'text',text:'[表情已下架或不可用]'};
+      }
+      if(kind==='file' && typeof name==='string' && name.trim() && typeof dataUrl==='string' &&
+          /^data:application\/octet-stream;base64,[a-zA-Z0-9+/]+={0,2}$/.test(dataUrl)){
+        const bytes=Uint8Array.from(atob(dataUrl.split(',')[1]),v=>v.charCodeAt(0));
+        if(!bytes.length || bytes.length>25*1024*1024)throw new Error('file');
+        return {kind,name:name.slice(0,255).replace(/[\\\/:\x00-\x1f]/g,'_'),blob:new Blob([bytes],{type:'application/octet-stream'}),
+          expiresAt:Number.isSafeInteger(expiresAt)?expiresAt:0};
+      }
       if (['text','sticker'].includes(kind) && typeof text==='string' && text.trim()) return {kind,text};
       if (dataUrl && /^data:(image\/(jpeg|png|gif|webp)|audio\/(mpeg|mp4|ogg|webm|wav));base64,/.test(dataUrl)) {
         const [prefix,base64]=dataUrl.split(',');
@@ -337,8 +436,9 @@
   // Bind each warning to its own input. For an old store, the last input
   // is the only one that could have left a visible warning.
   function unconfirmed(c,turnId,issue) {
-    if (c.wait?.id!==turnId) return;
-    delete c.wait;
+    if(c.wait?.id===turnId)delete c.wait;
+    else if(c.interrupts?.some(w=>w.id===turnId))c.interrupts=c.interrupts.filter(w=>w.id!==turnId);
+    else return;
     c.issue=issue;
     c.issueTurn=turnId;
     // A POST can still arrive after its connection failed. Only retry reads.
@@ -354,7 +454,7 @@
     const channel=eventId ? event.channel || null : input?.channel;
     if (eventId && event.conversationId!==id) throw new Error('source');
     if (eventId && input && input.channel && channel && input.channel!==channel) throw new Error('source');
-    const parts = issue ? [] : normalize(event.reply);
+    const parts = issue ? [] : normalize(event.reply,chat,channel);
     await change(id,c=>{
       c.updated = Date.now();
       if (eventId) c.lastEvent=eventId;
@@ -366,16 +466,21 @@
       if (!issue && channel===tools.config.channel && (clientInputId ? latest===clientInputId : event.usage)) {
         c.measurement = event.usage ? {...event.usage,channel}:null;
       }
-      if (clientInputId && (c.wait?.id===clientInputId ||
-          (!c.wait && c.issue && (c.issueTurn || latest)===clientInputId))) {
-        delete c.wait;
-        c.issue=issue||'';
-        c.issueTurn=issue?clientInputId:null;
-        delete c.checkUntil;
+      if (clientInputId && (c.wait?.id===clientInputId || c.interrupts?.some(w=>w.id===clientInputId) ||
+          (c.issue && (c.issueTurn || latest)===clientInputId))) {
+        if(c.wait?.id===clientInputId)delete c.wait;
+        c.interrupts=c.interrupts?.filter(w=>w.id!==clientInputId);
+        // A successful interjection must not dismiss a different turn's warning.
+        if(issue || !c.issueTurn || c.issueTurn===clientInputId){
+          c.issue=issue||'';
+          c.issueTurn=issue?clientInputId:null;
+          delete c.checkUntil;
+        }
       }
       parts.forEach((part,partIndex)=>c.messages.push({...part,id:uid(),turnId,eventId,partIndex,role:'agent',
         channel,originKnown:!!channel,time:c.updated}));
     });
+    delivery.drain(id);
   }
   const polling = new Set(), retryReads = new Set(), followUp = new Set();
   function desktopEvents() { return mode==='api' && !tools.native; }
@@ -402,8 +507,8 @@
     } finally {
       polling.delete(id);
       if (followUp.delete(id) && !document.hidden) setTimeout(()=>poll(id),50);
-      const wait=chats.get(id)?.wait;
-      if (wait && !pending.has(id) && Date.now()>wait.until) {
+      const chat=chats.get(id);
+      for(const wait of [chat?.wait,...(chat?.interrupts||[])])if(wait && !delivery.inFlight.has(wait.id) && Date.now()>wait.until){
         await change(id,c=>unconfirmed(c,wait.id,'回复未确认，已保留输入，请核对后再发送。')).catch(problem);
       }
     }
@@ -414,7 +519,7 @@
       try {
         const receipt=await tools.call('receipt',{chat:id,clientInputId:turnId});
         await poll(id);
-        if (receipt.state==='pending' || chats.get(id)?.wait?.id!==turnId) return;
+        if (receipt.state==='pending' || (chats.get(id)?.wait?.id!==turnId && !chats.get(id)?.interrupts?.some(w=>w.id===turnId))) return;
       } catch { retryReads.add(id); }
     }
     const issue=error.message==='conflict'?'发送编号与已有内容冲突，请核对记录。':
@@ -426,8 +531,10 @@
     const rows = (chat.buffer || []).map(part => {
       const row=node('div',undefined,'message-row row mine is-mine');
       const voice=part.kind==='voice';
-      const item=voice?voiceBubble(part,chat,true):button(part.text,()=>review(part),'message-bubble');
-      if (!voice && part.blob) item.prepend(picture(part));
+      const item=voice?voiceBubble(part,chat,true):button(part.text||'',()=>review(part),'message-bubble');
+      if(!voice && part.blob)item.prepend(part.kind==='file'?media.attachment(part):picture(part));
+      if(part.kind==='sticker')item.classList.add('pending-sticker');
+      if(editing?.id===part.id){row.append(editing.host);return row;}
       row.append(node('small','待发送'));
       if(voice && !selected) {
         const remove=button('×',()=>removeVoice(chat.id,part),'voice-remove');
@@ -441,96 +548,59 @@
     $('buffer').hidden = !rows.length;
   }
   function review(part) {
-    const id=current;
-    show('待发送');
-    const editor=node('textarea');
-    editor.rows=4;editor.value=part.text;editor.maxLength=12000;
-    const update = async remove => {
-      if (!remove && !editor.value.trim()) return editor.focus();
-      try {
+    const id=current,host=node('div',undefined,'inline-editor'),area=node('textarea');
+    if(editing)return editing.area.focus();
+    if(delivery.waiting(currentChat()) && selected)return;
+    const editable=!['file','sticker'].includes(part.kind);
+    if(editable){
+      area.value=part.text||'';area.rows=2;area.maxLength=12000;area.setAttribute('aria-label','编辑待发消息');
+      host.append(area);
+      area.oninput=()=>{area.style.height='auto';area.style.height=area.scrollHeight+'px';};
+      area.onkeydown=e=>{if(e.key==='Escape')cancel();};
+    }else host.append(node('small',describe(part)));
+    const cancel=()=>{editing=null;renderRoom();};
+    const actions=node('div',undefined,'tool-line');
+    const update=async remove=>{
+      if(!remove && !area.value.trim() && part.kind==='text')return area.focus();
+      actions.inert=true;
+      try{
         await change(id,c=>{
-          c.buffer=c.buffer.flatMap(v=>v.id!==part.id?[v]:remove?[]:[{...v,text:editor.value.trim()}]);
+          const next=c.buffer.flatMap(v=>v.id!==part.id?[v]:remove?[]:[{...v,text:area.value.trim()}]);
+          if(next.map(m=>m.text||'').join('\n\n').length>12000)throw new Error('length');
+          c.buffer=next;
         });
-        panel.close();
-      } catch (err) {problem(err);}
+        if(remove && part.blob)forgetAudio(part.id);
+        if(editing?.host===host)cancel();
+      }catch(e){actions.inert=false;if(e.message==='length')toast('本轮文字不能超过 12000 字');else problem(e);}
     };
-    content.append(editor,button('保存修改',()=>update(false),'primary'),button('移除这一段',()=>update(true),'danger'));
+    actions.append(button('移除这一段',()=>update(true),'danger'),button('取消',cancel));
+    if(editable)actions.append(button('保存修改',()=>update(false),'primary'));
+    host.append(actions);editing={host,area,id:part.id};
+    renderRoom();if(editable){area.focus();area.oninput();}
+    host.scrollIntoView({block:'nearest'});
   }
-  async function sendText(event,image=null,caption='') {
+  async function sendText(event) {
     event.preventDefault();
-    const id=current,original=$('talk').hidden?input.value:'',chat=chats.get(id);
-    if (selected || recording || pending.has(id) || chat.wait) return;
-    if(writes.has(id)) {
-      try {await writes.get(id);} catch {return;}
-      if(current!==id || pending.has(id) || chats.get(id).wait || selected || recording)return;
-    }
-    const waiting=chats.get(id).buffer || [];
-    const value=image?caption.trim()||'请描述这张图片。':original.trim();
-    const added=value ? (readLocal('split')==='off'||image?[value]:paragraphs(value)).map(text=>({
-      kind:image?'image':'text',id:uid(),text,blob:image,channel:tools.config.channel
-    })) : [];
-    const pieces=waiting.concat(added);
-    if (!pieces.length) return;
-    if (pieces.filter(v=>v.kind==='image').length>1) return toast('请先发送已有图片，一轮最多上传一张。');
-    const parts=pieces.map(v=>v.text).filter(Boolean),text=parts.join('\n\n');
-    if (pieces.length>128 || text.length>12000) return toast('每轮最多 128 段、12000 字，请拆开发送。');
-    if (added.length) {
-      pending.set(id,'stage'); status();
+    const id=current,original=$('talk').hidden?input.value:'';
+    if(selected || recording || pending.has(id) || editing)return;
+    if(original.trim()) {
+      const parts=(readLocal('split')==='off'?[original.trim()]:paragraphs(original.trim()))
+        .map(text=>({kind:'text',id:uid(),text,channel:tools.config.channel}));
+      pending.set(id,'stage');status();
       try {
-        await change(id,c=>{c.buffer=(c.buffer||[]).concat(added);});
-        if (image) panel.close();
-        else if ((drafts.get(id)??readLocal('draft-'+id))===original) {
+        if(await delivery.stage(id,parts) && (drafts.get(id)??readLocal('draft-'+id))===original){
           draft(id,'');
-          if(current===id){input.value='';resizeInput();}
+          if(current===id){input.value='';resizeInput();input.focus();}
         }
-        if(current===id) {
-          stage.scrollTop=stage.scrollHeight;
-          if(!image) input.focus();
-        }
-      } catch(e){problem(e);}
-      finally {pending.delete(id); if(current===id)status();}
+      }finally{pending.delete(id);if(current===id)status();}
       return;
     }
-    if (pieces.some(p=>p.needsText || recognizing.has(p.id))) return;
-    image=pieces.find(v=>v.kind==='image')?.blob;
-    if (image && mode!=='api') return toast('待发送图片需要可看图的服务。请先在设置接入或移除图片。');
-    if (pieces.some(v=>v.text && v.channel!==tools.config.channel) && !confirm('接入已变化，将待发送内容交给当前服务？')) return;
-    const turnId=uid();
-    pending.set(id,turnId);status();
-    try {
-      await change(id,c=>{
-        c.updated=Date.now();
-        const base={turnId,channel:tools.config.channel,role:'user',time:c.updated};
-        let partIndex=0;
-        for(const part of pieces){
-          if(part.kind==='voice') {
-            c.messages.push({...base,id:part.id,partIndex:partIndex++,kind:'voice',blob:part.blob,
-              duration:part.duration,peaks:part.peaks,text:part.text,transcript:part.transcript,sent:!!part.text});
-            continue;
-          }
-          if(part.blob)c.messages.push({...base,id:part.id,partIndex:partIndex++,kind:'image',blob:part.blob,sent:true});
-          c.messages.push({...base,id:uid(),partIndex:partIndex++,kind:'text',text:part.text});
-        }
-        c.buffer=[];
-        if(!text) return;
-        c.wait={id:turnId,until:Date.now()+(mode==='api'&&!tools.native?310000:80000)};
-        c.issue=''; c.issueTurn=null; delete c.checkUntil;
-      });
-      if(current===id) stage.scrollTop=stage.scrollHeight;
-      if (!text) return;
-      try {
-        const result=await reply(chats.get(id),text,turnId,image,parts);
-        if (result.queued) await poll(id);
-        else await receive(id,{clientInputId:turnId,reply:mode==='local'?result:result.reply,usage:result.usage});
-      } catch (error) {
-        await reconcile(id,turnId,error);
-      }
-    } catch(e){problem(e);}
-    finally {pending.delete(id);if(current===id) status();}
+    if(currentChat().buffer?.some(m=>recognizing.has(m.id)))return;
+    await delivery.commit(id);
   }
   async function addMedia(id, part) {
-    if (pending.has(id) || chats.get(id).wait) return toast('请等本轮回复结束后再添加。');
-    if (part.blob && (!part.blob.size || part.blob.size > limit)) return toast('文件需大于 0 且不超过 8 MiB。');
+    if (pending.has(id)) return toast('正在暂存，请稍候');
+    if (part.blob && (!part.blob.size || part.blob.size > (part.kind==='file'?25:10)*1024*1024)) return toast('文件需大于 0 且不超过 8 MiB。');
     const turnId = uid();
     try {
       await change(id, chat => {
@@ -550,16 +620,22 @@
       return el;
     }
     const name = field(create?'会话名称':'本机备注', create ? '' : chat.name, 32);
-    name.required = true;
+    name.required=create;
+    if(!create){
+      const original=chat.originalName||chat.name;
+      form.append(node('small','原名 · '+original),button('恢复原名',()=>{name.value=original;}));
+    }
     const category = field('分组（可选）', create ? '' : chat.group, 18);
     const submit = node('button', '保存', 'primary');
     form.append(submit); content.append(form); name.focus();
     form.onsubmit = async e => {
       e.preventDefault();
+      if(!create && !name.value.trim())name.value=chat.originalName||chat.name;
       if (!name.value.trim()) return name.focus();
       submit.disabled = true;
-      const fields = { name: name.value.trim(), group: category.value.trim() };
+      const fields={name:name.value.trim(),originalName:create?name.value.trim():chat.originalName||chat.name,group:category.value.trim()};
       try {
+        if(fields.group || chat.group)await savePreferences({groups:[...new Set([...groups(),fields.group].filter(Boolean))]});
         if (create) {
           const next = { ...blank(fields.name), ...fields };
           next.revision = await store.put(next);
@@ -582,44 +658,9 @@
     row.classList.add('focus');
     setTimeout(() => row.classList.remove('focus'), 1600);
   }
-  function find(saved = false) {
-    const chat = chats.get(current);
-    show(saved ? '小录' : '查找聊天记录', true);
-    const query = node('input'), results = node('div');
-    query.type = 'search'; query.placeholder = '搜索当前会话'; query.setAttribute('aria-label', query.placeholder);
-    content.append(query, results);
-    function refresh() {
-      const term = query.value.trim().toLowerCase();
-      const matches = chat.messages.filter(m => (!saved || m.saved) && describe(m).toLowerCase().includes(term));
-      results.replaceChildren(...matches.reverse().map(m => {
-        const row = button('', () => jump(m.id), 'result');
-        row.append(node('small', day(m.time) + ' ' + shortTime(m.time)), node('p', describe(m).slice(0, 120)));
-        return row;
-      }));
-      if (!matches.length) results.append(node('p', term ? '未找到匹配的消息' : saved ? '多选消息后点「收入小录」即可保存。' : '还没有消息', 'empty'));
-    }
-    query.oninput = refresh; refresh(); query.focus();
-  }
-  function preview(m) {
-    show(m.kind === 'sticker' ? '表情包' : '图片');
-    const img = picture(m); img.className = 'full';
-    const download = tools.download(m.blob,'保存图片','chat-' + m.id + '.' + m.blob.type.split('/')[1]);
-    content.append(img, button('定位到消息', () => jump(m.id)), download);
-  }
-  function gallery() {
-    show('聊天图片', true);
-    const images = chats.get(current).messages.filter(m => m.kind === 'image');
-    const grid = node('div', undefined, 'grid');
-    if (!images.length) content.append(node('p', '这个会话里还没有图片。', 'empty'));
-    for (const m of images.reverse()) {
-      const item = button('', () => preview(m));
-      item.append(picture(m)); grid.append(item);
-    }
-    content.append(grid);
-  }
-  function customize() {
-    show('当前聊天外观',true);
-    tools.customize(chats.get(current));
+  function customize(global=false) {
+    show(global===true?'统一外观':'当前聊天外观',true);
+    tools.customize(currentChat(),global===true);
   }
   function contextBox(chat) {
     const area = node('section',undefined,'usage');
@@ -651,12 +692,12 @@
     const remark=button('✎ 设置备注',()=>editChat(false),'remark');
     remark.append(node('small','仅本机'));
     const categories=node('div',undefined,'categories');
-    for(const name of new Set([...chats.values()].map(c=>c.group).filter(Boolean))) {
+    for(const name of groups()) {
       categories.append(button((name===chat.group?'✓ ':'')+name,async()=>{
         try {await change(chat.id,c=>{c.group=name===chat.group?'':name;});menu();} catch(e){problem(e);}
       }));
     }
-    categories.append(button('＋ 新建分组',()=>editChat(false),'dashed'));
+    categories.append(button('＋ 新建分组',groupPanel,'dashed'));
     const item=(icon,label,run,id)=>{
       const el=button(label,run,'module');
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -665,57 +706,18 @@
       el.prepend(svg);return el;
     };
     content.append(node('small','对话'),identity,remark,node('small','会话分组'),categories,node('small','模块'),
-      item('find','查找聊天记录',()=>find(),'search'),item('folder','小录',()=>find(true)),
-      item('photo','图片',gallery),item('theme','当前聊天外观',customize),
+      item('find','查找聊天记录',library.search,'search'),item('folder','文件记录',()=>media.gallery('file')),item('folder','小录',library.archive),
+      item('photo','图片',()=>media.gallery()),item('theme','当前聊天外观',customize),item('theme','统一外观',()=>customize(true)),
       item('tune','设置',tools.settings),contextBox(chat));
   }
   const isPhoto = file => /^image\/(jpeg|png|webp|gif)$/.test(file.type);
-  let fileTarget;
-  function pickFile(kind) {
-    fileTarget = { id: current, kind };
-    $('file').value = '';
-    $('file').click();
-  }
-  $('file').onchange = async () => {
-    const source = $('file').files[0], { id, kind } = fileTarget;
-    let file=source;
-    if (!file || id !== current) return;
-    if (!isPhoto(file) || file.size > limit) return toast('请选择 8 MiB 以内的 JPEG、PNG、WebP 或 GIF。');
-    const photo = new Image(), url = URL.createObjectURL(file);
-    try {
-      // 复制选中的字节，避免系统文件选择器的临时 URI 在重启后失效。
-      file = new Blob([await source.arrayBuffer()],{type:source.type});
-      photo.src = url;
-      await photo.decode();
-      if (id !== current) return;
-      show(kind === 'image' ? '添加图片' : '添加表情包');
-      photo.className = 'full';
-      // 预览关闭后立即释放临时 URL，正式消息使用自己的引用。
-      panel.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
-      content.append(photo, node('small', '选择「添加到聊天」只保存在本机。'),
-        button('添加到聊天', () => addMedia(id, { kind, blob: file }), 'primary'));
-      if (kind==='image' && mode==='api') {
-        const caption=node('input'); caption.placeholder='想问这张图的什么？';caption.maxLength=1000;
-        content.append(node('small','暂存后可继续写字，点 ✓ 才上传图片和问题。需接入支持图片的服务。'),caption,
-          button('暂存图片，点 ✓ 后发给服务',e=>sendText(e,file,caption.value)));
-      }
-    } catch { URL.revokeObjectURL(url); toast('图片无法打开，请换一张。'); }
-  };
-  function stickers() {
-    show('表情包');
-    const id = current, grid = node('div', undefined, 'grid');
-    for (const text of ['🌱','☕','🌷','🥳','🥹','🫶','🐱','🌥️','🌙']) {
-      grid.append(button(text, () => addMedia(id, { kind: 'sticker', text })));
-    }
-    const seen = new Set();
-    for (const m of chats.get(id).messages) {
-      if (m.kind !== 'sticker' || !m.blob || seen.has(m.source || m.id)) continue;
-      const source = m.source || m.id;
-      seen.add(source);
-      const item = button('', () => addMedia(id, { kind: 'sticker', blob: m.blob, source }));
-      item.append(picture(m)); grid.append(item);
-    }
-    content.append(grid, button('从图片添加表情包', () => pickFile('sticker')), node('small', '表情只保存在当前会话。'));
+  const activeChannel=()=>tools.config.channel || mode;
+  function setupTools(){
+    const common={node,button,show,content,panel,current:currentChat,jump,change,toast,tools,describe,resource,stamp,problem,uid};
+    library=window.chatLibrary(common);
+    media=window.chatMedia({...common,picture,addMedia,stage:(...args)=>delivery.stage(...args),channel:()=>tools.config.channel,mode:()=>mode});
+    delivery=window.chatDelivery({...common,get:id=>chats.get(id),ready:id=>writes.get(id),media,transmit:reply,receive,
+      reconcile,poll,mode:()=>mode,status,latest});
   }
   let recording=false;
   const recognizing=new Map();
@@ -808,14 +810,14 @@
     const part={id:uid(),kind:'voice',text:'',blob,duration,peaks,time:Date.now(),channel:tools.config.channel,needsText,convert};
     pending.set(chat,'stage');
     try {
-      await change(chat,c=>{c.buffer=[...(c.buffer||[]),part];});
-      if (chat===current) stage.scrollTop=stage.scrollHeight;
+      if(!(await delivery.stage(chat,[part])))return;
+      if (chat===current) latest();
     } catch(e) {problem(e);return;}
-    finally {pending.delete(chat);if(chat===current)status();}
+    finally {pending.delete(chat);if(chat===current){status();latest();}}
     if (needsText && speech?.url) convertVoice(chat,part,convert);
   }
   const cancelRecording=window.installVoice({
-    target:()=>!panel.open && !selected && !pending.has(current) && !chats.get(current)?.wait &&
+    target:()=>!panel.open && !selected && !pending.has(current) && !editing &&
       $('home').dataset.view==='detail' ? current:null,
     store:stageVoice,toast,busy:value=>{recording=value;status();}
   });
@@ -824,19 +826,39 @@
       for (const audio of document.querySelectorAll('audio')) if (audio!==e.target) audio.pause();
     }
   },true);
-  $('shot').onclick = async () => {
-    const chat=chats.get(current);
-    try {await tools.screenshot(chat,selectedItems(chat));}
-    catch {toast('请减少消息数量，或检查图片能否打开。');}
+  const matchingSnippet=(chat,items)=>chat.snippets?.find(s=>s.items.length===items.length && s.items.every((m,i)=>items[i]?.id===m.id));
+  async function archiveSelection(chat,items,blob) {
+    if(!items.length || items.some(m=>m.staged))return;
+    const ids=new Set(items.map(m=>m.id));
+    const shot=blob||await tools.screenshot(chat,items,{silent:true});
+    if(!shot)return;
+    const entry={id:uid(),time:Date.now(),blob:shot,items:items.map(m=>({id:m.id,label:describe(m),role:m.role,time:m.time}))};
+    await change(chat.id,c=>{
+      if(!matchingSnippet(c,items))c.snippets=[...(c.snippets||[]),entry];
+      c.messages=c.messages.map(m=>ids.has(m.id)?{...m,saved:true}:m);
+    });
+    if(current===chat.id){if(panel.open)panel.close();selected=null;renderRoom();toast('已收入小录');}
+  }
+  $('shot').onclick=async()=>{
+    const chat=currentChat(),items=selectedItems(chat);
+    try{await tools.screenshot(chat,items,{save:items.some(m=>m.staged)?null:blob=>archiveSelection(chat,items,blob)});}
+    catch{toast('请减少消息数量，或检查图片能否打开。');}
   };
-  $('copy').onclick=()=>copy(selectedItems(chats.get(current)).map(copyText).filter(Boolean).join('\n'));
-  $('save').onclick = async () => {
-    const id = current, ids = new Set(selected);
-    const saved = $('save').textContent === '收入小录';
-    try {
-      await change(id, c => { c.messages = c.messages.map(m => ids.has(m.id) ? { ...m, saved } : m); });
-      if (current === id) { selected = null; renderRoom(); toast(saved ? '已收入小录' : '已移出小录'); }
-    } catch (err) { problem(err); }
+  $('copy').onclick=()=>copy(selectedItems(currentChat()).map(copyText).filter(Boolean).join('\n'));
+  $('save').onclick=async()=>{
+    const chat=currentChat(),items=selectedItems(chat),entry=matchingSnippet(chat,items);
+    $('save').disabled=true;
+    try{
+      if($('save').textContent==='收入小录')await archiveSelection(chat,items);
+      else {
+        await change(chat.id,c=>{
+          if(entry)library.removeSnippets(c,[entry.id]);
+          else c.messages=c.messages.map(m=>items.some(i=>i.id===m.id)?{...m,saved:false}:m);
+        });
+        if(current===chat.id){selected=null;renderRoom();toast('已移出小录');}
+      }
+    }catch(e){toast('保存未完成，请检查存储或减少所选内容');}
+    finally{if(selected)renderRoom();}
   };
   $('cancel').onclick = () => { selected = null; renderRoom(); };
   $('record').onclick = () => {
@@ -844,11 +866,19 @@
     voiceMode($('talk').hidden);
   };
   $('more').onclick=()=>{ $('tray').hidden=!$('tray').hidden; $('more').setAttribute('aria-expanded',!$('tray').hidden); };
-  $('garden-entry').onclick=()=>tools.garden(); $('album').onclick=gallery;
+  $('garden-entry').onclick=()=>tools.garden(); $('album').onclick=()=>media.gallery();
   $('avatars').onclick=customize;
   input.onfocus=()=>{$('tray').hidden=true;};
-  $('attach').onclick = () => pickFile('image');
-  $('emoji').onclick = stickers;
+  $('tray').addEventListener('click',()=>{$('tray').hidden=true;$('more').setAttribute('aria-expanded','false');});
+  $('attach').onclick=()=>media.pick('image');
+  $('document-file').onclick=()=>media.pick('file');
+  $('emoji').onclick=()=>media.stickers();
+  document.addEventListener('paste',e=>{
+    if(panel.open || selected || recording || editing || $('home').dataset.view!=='detail')return;
+    const files=[...(e.clipboardData?.files||[])];
+    if(!files.length)return;
+    e.preventDefault();media.prepare(files,files.every(isPhoto)?'image':'file');
+  });
   $('menu').onclick = menu;
   $('preferences').onclick=()=>tools.settings();
   $('dismiss').onclick = () => panel.close();
@@ -860,7 +890,7 @@
   window.addEventListener('pagehide', () => panel.close());
   $('add').onclick = () => editChat(true);
   $('filter').oninput = renderList;
-  $('back').onclick = () => { controls.close();cancelRecording(); positions.set(current, stage.scrollTop); $('home').dataset.view='list';$('room').inert=true;$('rail').inert=false;renderList(); };
+  $('back').onclick = () => { controls.close();cancelRecording(); editing=null;positions.set(current, stage.scrollTop); $('home').dataset.view='list';$('room').inert=true;$('rail').inert=false;renderList(); };
   $('latest').onclick = () => { stage.scrollTop = stage.scrollHeight; };
   stage.onscroll = refreshLatest;
   $('composer').onsubmit = sendText;
@@ -873,7 +903,7 @@
   document.title = config.title;
   $('home').inert = true;
   try {
-    tools=window.chatTools({speechChanged:()=>renderRoom(),node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
+    tools=window.chatTools({uid,preferences:()=>prefs,savePreferences,speechChanged:()=>renderRoom(),node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
     await tools.init();
     mode=config.reply?'custom':tools.config.mode!=='local'?'api':'local';
     scope=config.storage+':'+(tools.enabled?'api':mode);
@@ -890,6 +920,9 @@
     }
     $('mode').onclick=tools.settings;
     $('privacy').lastElementChild.textContent=mode==='custom'?'自定义接入':tools.label+' · 记录保存在本机';
+    prefStore=await window.openChatStore(scope+':preferences');
+    [prefs]=await prefStore.readOrCreate({id:'preferences',revision:0,groups:[]});
+    setupTools();
     store = await window.openChatStore(scope);
     const first = { ...blank(config.name, tools.config.mode==='local' && mode!=='custom' && config.sample), revision: 0 };
     for (const chat of await store.readOrCreate(first)) chats.set(chat.id, chat);
@@ -899,12 +932,12 @@
     const refresh = (resume=false) => {
       if (document.hidden) return;
       for (const c of chats.values()) {
-        if (c.wait || retryReads.has(c.id) || (desktopEvents() &&
+        if (delivery.waiting(c) || retryReads.has(c.id) || (desktopEvents() &&
             (c.checkUntil>Date.now() || (resume && (c.issue || c.id===current)) || (c.id===current && tools.config.mode==='webhook')))) poll(c.id);
       }
     };
     setInterval(refresh,2500);
-    for (const c of chats.values()) if (c.id!==current && (c.wait || c.issue)) poll(c.id);
+    for(const c of chats.values()){if(c.id!==current && (delivery.waiting(c)||c.issue))poll(c.id);delivery.drain(c.id);}
     document.addEventListener('visibilitychange',()=>refresh(true));
     window.addEventListener('online',()=>refresh(true));
   } catch {

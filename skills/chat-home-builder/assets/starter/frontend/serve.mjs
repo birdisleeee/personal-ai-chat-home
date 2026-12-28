@@ -8,9 +8,10 @@ import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
-const files = new Set(['index.html','style.css','config.js','store.js','extras.js','voice.js','bubbles.js','app.js']);
+const files = new Set(['index.html','style.css','config.js','store.js','extras.js','voice.js','bubbles.js','library.js','appearance.js','media.js','delivery.js','app.js']);
 const host = '127.0.0.1';
-const cap = 13 * 1024 * 1024;
+// Up to 25 MiB of attachments, with base64 and JSON framing.
+const cap = 40 * 1024 * 1024;
 const fail = msg => { throw new Error(msg); };
 const validId = id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
 const text = (v, max = 12000) => typeof v === 'string' && v.trim() && v.length <= max;
@@ -96,7 +97,14 @@ function fingerprint(value) {
 function checkedReply(value) {
   if (text(value, 100000)) return value;
   if (!Array.isArray(value) || !value.length || value.length > 128) fail('reply');
-  return value.map(({kind, text:body, dataUrl}) => {
+  return value.map(({kind, text:body, dataUrl,stickerId,name,expiresAt}) => {
+    if(kind==='sticker' && validId(stickerId))return {kind,stickerId};
+    if(kind==='file' && text(name,255) && typeof dataUrl==='string' &&
+        /^data:application\/octet-stream;base64,[a-zA-Z0-9+/]+={0,2}$/.test(dataUrl)){
+      const encoded=dataUrl.split(',')[1],size=Buffer.byteLength(encoded,'base64');
+      if(!size || size>25*1024*1024 || encoded.length%4)fail('file');
+      return {kind,name,dataUrl,...(Number.isSafeInteger(expiresAt)?{expiresAt}:{})};
+    }
     if (['text','sticker'].includes(kind) && text(body,100000)) return { kind, text:body };
     if (typeof dataUrl === 'string' && dataUrl.length < 11200000 &&
       ((['image','sticker'].includes(kind) && /^data:image\/(jpeg|png|gif|webp);base64,/.test(dataUrl)) ||
@@ -106,7 +114,7 @@ function checkedReply(value) {
       const bytes = Buffer.from(encoded,'base64');
       if (!bytes.length || bytes.length > 8*1024*1024 || encoded.length % 4 === 1 ||
           (encoded.includes('=') && encoded.length % 4 !== 0)) fail('media');
-      return {kind,dataUrl};
+      return kind==='voice' && text(body)?{kind,dataUrl,text:body}:{kind,dataUrl};
     }
     fail('media');
   });
@@ -143,10 +151,11 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     const {mode,url,key,model} = cfg;
     if (mode === 'local') fail('local');
     const messages = data.history.slice();
-    if (data.image) {
-      const last = { role:'user', content:data.text };
-      if (mode === 'api') last.content = [{type:'text',text:data.text},{type:'image_url',image_url:{url:data.image}}];
-      else last.images = [data.image.split(',')[1]];
+    const images=data.images || (data.image?[data.image]:[]);
+    if (images.length && mode!=='webhook') {
+      const last={role:'user',content:data.text};
+      if(mode==='api')last.content=[{type:'text',text:data.text},...images.map(url=>({type:'image_url',image_url:{url}}))];
+      else last.images=images.map(image=>image.split(',')[1]);
       messages.push(last);
     }
     const body = mode === 'webhook' ? { ...data, callbackUrl:callback() } : { model,messages,stream:false };
@@ -206,7 +215,31 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     if (!validId(chat) || !validId(id) || !text(p.text) || !Array.isArray(p.history) || p.history.length > 20 ||
         p.history.some(m => !['user','assistant'].includes(m.role) || !text(m.content,100000)) ||
         (image && !/^data:image\/(png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*$/.test(image))) fail('input');
-    const digest=fingerprint({chat,channel:cfg.channel,text:p.text,parts:p.parts,history:p.history,image});
+    const {images,files,segments,stickers,interruptOf}=p;
+    if (images && (image || !Array.isArray(images) || !images.length || images.length>5))fail('images');
+    let bytes=0;
+    for(const src of images || (image?[image]:[])){
+      if(typeof src!=='string' || !/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))fail('image');
+      const n=Buffer.byteLength(src.split(',')[1],'base64');
+      if(!n || n>10*1024*1024)fail('image');
+      bytes+=n;
+    }
+    if(files){
+      if(cfg.mode!=='webhook' || !Array.isArray(files) || files.length+(images?.length || (image?1:0))>12)fail('files');
+      for(const f of files){
+        if(!text(f.name,255) || /[\\/\x00-\x1f]/.test(f.name) || typeof f.dataUrl!=='string' ||
+           !/^data:application\/octet-stream;base64,[A-Za-z0-9+/]+={0,2}$/.test(f.dataUrl))fail('file');
+        const data=f.dataUrl.split(',')[1];if(!data.length || data.length%4)fail('file');
+        bytes+=Buffer.byteLength(data,'base64');
+      }
+    }
+    if(bytes>25*1024*1024)fail('size');
+    if(interruptOf && (cfg.mode!=='webhook' || !validId(interruptOf) ||
+      !db.prepare('SELECT id FROM jobs WHERE id=? AND chat=? AND channel=?').get(interruptOf,chat,cfg.channel)))fail('parent');
+    if(stickers && (!Array.isArray(stickers) || stickers.length>60 || stickers.some(s=>!validId(s.id)||!text(s.title,40))))fail('stickers');
+    if(segments && (!Array.isArray(segments) || segments.length>128))fail('segments');
+    const media={image,images,files,segments,stickers,interruptOf};
+    const digest=fingerprint({chat,channel:cfg.channel,text:p.text,parts:p.parts,history:p.history,...media});
     const accepted=db.prepare('INSERT OR IGNORE INTO jobs(id,chat,channel,deadline,digest) VALUES (?,?,?,?,?)')
       .run(id,chat,cfg.channel,Date.now()+300000,digest);
     if (!accepted.changes) {
@@ -215,7 +248,7 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     }
     try {
       const meta={};
-      const result = await invoke(cfg,{type:'chat.message',conversationId:chat,clientInputId:id,text:p.text,parts:p.parts,history:p.history,image},meta);
+      const result = await invoke(cfg,{type:'chat.message',conversationId:chat,clientInputId:id,text:p.text,parts:p.parts,history:p.history,...media},meta);
       if (result) finish('out-'+id,chat,id,result,'',meta.usage);
     } catch {
       if (db.prepare('SELECT id FROM jobs WHERE id=? AND deadline>0').get(id)) finish('err-'+id,chat,id,null,issue);

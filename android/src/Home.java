@@ -130,7 +130,7 @@ final class Home {
             try (InputStream in=con.getInputStream()) {
                 byte[] chunk=new byte[8192]; int n;
                 while ((n=in.read(chunk))!=-1) {
-                    require(out.size()+n<=13*1024*1024,"size"); out.write(chunk,0,n);
+                    require(out.size()+n<=40*1024*1024,"size"); out.write(chunk,0,n);
                 }
             }
             JSONObject result=new JSONObject(out.toString("UTF-8"));
@@ -164,14 +164,26 @@ final class Home {
             body=p;
         } else {
             JSONArray messages=p.getJSONArray("history");
-            String image=p.optString("image","");
-            if (!image.isEmpty()) {
+            require(!p.has("files"),"files");
+            JSONArray images=p.optJSONArray("images");
+            if (images==null) {
+                images=new JSONArray();
+                if (!p.optString("image","").isEmpty()) images.put(p.getString("image"));
+            }
+            if (images.length()>0) {
+                require(images.length()<=5,"images");
                 JSONObject m=new JSONObject().put("role","user");
-                if (mode.equals("api")) {
-                    JSONArray parts=new JSONArray().put(new JSONObject().put("type","text").put("text",p.getString("text")))
-                        .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",image)));
-                    m.put("content",parts);
-                } else m.put("content",p.getString("text")).put("images",new JSONArray().put(image.substring(image.indexOf(',')+1)));
+                JSONArray parts=new JSONArray().put(new JSONObject().put("type","text").put("text",p.getString("text")));
+                JSONArray raw=new JSONArray();
+                for(int i=0;i<images.length();i++) {
+                    String image=images.getString(i);
+                    require(image.startsWith("data:image/") && image.indexOf(";base64,")>0,"image");
+                    if (mode.equals("api"))
+                        parts.put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",image)));
+                    else raw.put(image.substring(image.indexOf(',')+1));
+                }
+                if (mode.equals("api")) m.put("content",parts);
+                else m.put("content",p.getString("text")).put("images",raw);
                 messages.put(m);
             }
             body=new JSONObject().put("model",cfg.getString("model")).put("messages",messages).put("stream",false);
@@ -192,7 +204,7 @@ final class Home {
             try (InputStream in=con.getInputStream()) {
                 byte[] chunk=new byte[8192]; int n;
                 while ((n=in.read(chunk))!=-1) {
-                    require(out.size()+n<=13*1024*1024,"size"); out.write(chunk,0,n);
+                    require(out.size()+n<=40*1024*1024,"size"); out.write(chunk,0,n);
                 }
             }
             Object value=new JSONTokener(out.toString("UTF-8")).nextValue();
