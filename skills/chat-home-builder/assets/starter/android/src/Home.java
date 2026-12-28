@@ -71,6 +71,76 @@ final class Home {
         save("config",cfg);
         return new JSONObject();
     }
+    private JSONObject speech() throws Exception {
+        return new JSONObject(storage.getString("speech","{\"url\":\"\",\"model\":\"\",\"key\":\"\",\"auto\":false,\"rev\":\"0\"}"));
+    }
+    private JSONObject publicSpeech(JSONObject s) throws Exception {
+        s.put("hasKey",!s.getString("key").isEmpty());
+        s.remove("key");
+        return s;
+    }
+    private JSONObject configureSpeech(JSONObject p,JSONObject old) throws Exception {
+        String url=p.getString("url").trim();
+        if (!url.isEmpty()) {
+            URI u;
+            try {u=new URI(url);} catch(Exception e){throw new IllegalArgumentException("url");}
+            require(u.getHost()!=null && u.getUserInfo()==null && u.getFragment()==null && u.getQuery()==null &&
+                ("https".equals(u.getScheme()) || ("http".equals(u.getScheme()) &&
+                ("127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost())))),"url");
+        }
+        String model=url.isEmpty()?"":p.optString("model","").trim();
+        require(model.length()<=200 && !model.contains("\r") && !model.contains("\n"),"model");
+        String key=p.optString("key","");
+        if (key.isEmpty() && url.equals(old.getString("url"))) key=old.getString("key");
+        if (url.isEmpty() || p.optBoolean("clear")) key="";
+        require(key.matches("[!-~]{0,4096}"),"key");
+        JSONObject next=new JSONObject().put("url",url).put("key",key).put("model",model)
+            .put("auto",!url.isEmpty() && p.optBoolean("auto")).put("rev",id());
+        save("speech",next);
+        return publicSpeech(next);
+    }
+    private JSONObject transcribe(JSONObject s,String audio) throws Exception {
+        int comma=audio.indexOf(',');
+        require(comma>0 && comma<150 && audio.length()<=12*1024*1024,"format");
+        String prefix=audio.substring(0,comma).toLowerCase(Locale.ROOT);
+        require(prefix.matches("data:audio/(webm|mp4|ogg|mpeg|wav|aac)(?:;codecs=[\\w., -]+)?;base64"),"format");
+        String type=prefix.substring(5,prefix.indexOf(';')), ext=type.substring(6);
+        if (ext.equals("mp4")) ext="m4a";
+        if (ext.equals("mpeg")) ext="mp3";
+        String data=audio.substring(comma+1);
+        require(data.length()%4==0 && data.matches("[a-zA-Z0-9+/]+={0,2}"),"format");
+        byte[] bytes=android.util.Base64.decode(data,android.util.Base64.NO_WRAP);
+        require(bytes.length>0 && bytes.length<=8388608,"format");
+        String boundary=id(), key=s.getString("key"), model=s.getString("model");
+        String form=model.isEmpty()?"":"--"+boundary+"\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n"+model+"\r\n";
+        form+="--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"recording."+ext+"\"\r\nContent-Type: "+type+"\r\n\r\n";
+        byte[] head=form.getBytes(StandardCharsets.UTF_8), tail=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection con=(HttpURLConnection)new URL(s.getString("url")).openConnection();
+        try {
+            con.setInstanceFollowRedirects(false);
+            con.setConnectTimeout(10000); con.setReadTimeout(55000);
+            con.setUseCaches(false); con.setDoOutput(true);
+            con.setRequestMethod("POST"); con.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+            if (!key.isEmpty()) con.setRequestProperty("Authorization","Bearer "+key);
+            con.setFixedLengthStreamingMode(head.length+bytes.length+tail.length);
+            try (OutputStream os=con.getOutputStream()) {os.write(head);os.write(bytes);os.write(tail);}
+            int code=con.getResponseCode();
+            require(code>=200 && code<300 && code!=202,"HTTP "+code);
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try (InputStream in=con.getInputStream()) {
+                byte[] chunk=new byte[8192]; int n;
+                while ((n=in.read(chunk))!=-1) {
+                    require(out.size()+n<=13*1024*1024,"size"); out.write(chunk,0,n);
+                }
+            }
+            JSONObject result=new JSONObject(out.toString("UTF-8"));
+            Object text=result.isNull("text")?result.opt("transcript"):result.opt("text");
+            require(text instanceof String && !text.toString().trim().isEmpty(),"empty");
+            require(text.toString().trim().length()<=12000,"length");
+            synchronized(lock) {require(s.getString("rev").equals(speech().getString("rev")),"stale");}
+            return new JSONObject().put("text",text.toString().trim());
+        } finally {con.disconnect();}
+    }
     private JSONObject measurement(JSONObject out) throws Exception {
         JSONObject ctx=out.optJSONObject("context"),usage=out.optJSONObject("usage");
         if(ctx==null)ctx=new JSONObject();
@@ -178,16 +248,23 @@ final class Home {
     }
     JSONObject dispatch(JSONObject p) throws Exception {
         String op=p.getString("op");
-        JSONObject cfg;
+        JSONObject cfg,voice=null;
         synchronized(lock) {
             cfg=get("config");
             if(op.equals("settings")) {
+                cfg.put("speech",publicSpeech(speech()));
                 if (!get("garden").optString("at").isEmpty() && context.getSystemService(JobScheduler.class).getPendingJob(41)==null)
                     schedule(true);
                 cfg.put("hasKey",!cfg.getString("key").isEmpty());cfg.remove("key");return cfg;
             }
             require(cfg.getString("rev").equals(p.getString("rev")),"stale");
             if(op.equals("configure")) return configure(p,cfg);
+            if(op.equals("configureSpeech") || op.equals("transcribe")) {
+                voice=speech();
+                require(voice.getString("rev").equals(p.getString("speechRev")),"stale");
+                if (op.equals("configureSpeech")) return configureSpeech(p,voice);
+                require(!voice.getString("url").isEmpty(),"url");
+            }
             JSONObject g=get("garden");
             if(op.equals("garden")) return g.put("running",running);
             if(op.equals("saveGarden")) {
@@ -204,6 +281,7 @@ final class Home {
                 return g;
             }
         }
+        if (voice!=null) return transcribe(voice,p.getString("audio"));
         if (op.equals("explore")) return explore(false,p.getString("rev"));
         require(op.equals("chat")||op.equals("test"),"op");
         JSONObject result=new JSONObject();

@@ -1,5 +1,5 @@
 'use strict';
-window.chatTools = function ({ node, button, content, show, panel, toast, currentChat, change, readLocal, writeLocal }) {
+window.chatTools = function ({ node, button, content, show, panel, toast, currentChat, change, speechChanged, readLocal, writeLocal }) {
   const native = window.AndroidHome;
   const enabled = Boolean(native || window.chatHomeBridge) && !window.ChatHomeConfig.reply;
   const callbacks = new Map();
@@ -48,7 +48,37 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     label.append(input); parent.append(label);
     return input;
   }
-  function settings() {
+  function speechSettings(focus) {
+    const box=node('details'), fields=node('div',undefined,'fields');
+    box.id='speech-config';
+    box.append(node('summary','语音转文字'),fields);
+    content.append(box);
+    function draw() {
+      fields.replaceChildren();
+      const saved=config.speech;
+      fields.append(node('small','右滑松手会把这段录音发给下方接口，可能产生费用。聊天服务只在点 ✓ 后收到文字。'));
+      const url=field(fields,'转写接口完整地址',saved.url,'url','https://…/v1/audio/transcriptions');
+      const model=field(fields,'转写模型（可选）',saved.model);
+      const key=field(fields,'转写密钥（可选）','','password',saved.hasKey?'留空沿用同地址密钥':'只填密钥，不加 Bearer');
+      const clear=saved.hasKey && field(fields,'移除转写密钥',false,'checkbox');
+      const auto=field(fields,'普通松手也转写，保留原语音',saved.url?saved.auto:true,'checkbox');
+      fields.append(node('small','勾选后普通录音也会在松手时上传转写，取消勾选后仅留本机。清空地址并保存可关闭转写并删除密钥。'));
+      fields.append(action('保存转写设置',async()=>{
+        config.speech=await call('configureSpeech',{speechRev:saved.rev,url:url.value.trim(),model:model.value.trim(),
+          key:key.value.trim(),clear:!!clear?.checked,auto:auto.checked});
+        key.value='';
+        draw();
+        speechChanged();
+        toast(config.speech.url?'已保存转写设置':'已关闭转写');
+      },'primary'));
+    }
+    draw();
+    if (focus) {
+      box.open=true;
+      requestAnimationFrame(()=>box.scrollIntoView({block:'start'}));
+    }
+  }
+  function settings(focusSpeech=false) {
     show('设置',true);
     const split = field(content,'空行分段发送',readLocal('split')!=='off','checkbox');
     split.onchange = () => writeLocal('split',split.checked?'on':'off');
@@ -98,6 +128,7 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
       }
     }
     select.onchange = redraw; redraw();
+    speechSettings(focusSpeech===true);
     if (native) content.append(node('small','手机请填可访问的 HTTPS 地址。127.0.0.1 指手机自身。'));
   }
   async function garden() {

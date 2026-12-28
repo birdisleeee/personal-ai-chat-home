@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
-const files = new Set(['index.html','style.css','config.js','store.js','extras.js','app.js']);
+const files = new Set(['index.html','style.css','config.js','store.js','extras.js','voice.js','bubbles.js','app.js']);
 const host = '127.0.0.1';
 const cap = 13 * 1024 * 1024;
 const fail = msg => { throw new Error(msg); };
@@ -39,6 +39,43 @@ function settings(p, old) {
   const limit=p.limit||0;
   if (!Number.isSafeInteger(limit) || limit<0) fail('limit');
   return { mode:p.mode, url:String(url), model, key, channel, limit, rev:randomUUID() };
+}
+function publicSpeech({key,...rest}) {
+  return {...rest,hasKey:!!key};
+}
+function speechSettings(p,old) {
+  const url=p.url.trim(), model=url?p.model.trim():'';
+  if (url) {
+    let target;
+    try {target=new URL(url);} catch {fail('url');}
+    if (!/^https?:\/\//.test(url) || /[?#\\\s]/.test(url) || target.username || target.password ||
+        (target.protocol!=='https:' && ![host,'localhost'].includes(target.hostname))) fail('url');
+  }
+  if (model.length>200 || /[\r\n]/.test(model)) fail('model');
+  const key=!url || p.clear?'':p.key || (old.url===url?old.key:'');
+  if (typeof key!=='string' || (key && !/^[\x21-\x7e]{1,4096}$/.test(key))) fail('key');
+  return {url,model,key,auto:!!url && p.auto===true,rev:randomUUID()};
+}
+async function transcribe(request,cfg,audio) {
+  const comma=typeof audio==='string'?audio.indexOf(','):-1;
+  const mime=comma>0 && comma<150 && /^data:audio\/(webm|mp4|ogg|mpeg|wav|aac)(?:;codecs=[\w., -]+)?;base64$/i.exec(audio.slice(0,comma));
+  if (!mime) fail('format');
+  const subtype=mime[1].toLowerCase(), data=audio.slice(comma+1);
+  if (!/^[a-zA-Z0-9+/]+={0,2}$/.test(data) || data.length%4) fail('format');
+  const bytes=Buffer.from(data,'base64');
+  if (!bytes.length || bytes.length>8388608) fail('format');
+  const body=new FormData(), headers={};
+  if (cfg.model) body.set('model',cfg.model);
+  const ext={mp4:'m4a',mpeg:'mp3'}[subtype] || subtype;
+  body.set('file',new Blob([bytes],{type:'audio/'+subtype}),'recording.'+ext);
+  if (cfg.key) headers.Authorization=['Bearer',cfg.key].join(' ');
+  const res=await request(cfg.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),headers,body});
+  if (!res.ok || res.status===202) fail('HTTP '+res.status);
+  const result=await json(res.body);
+  const value=result?.text ?? result?.transcript;
+  if (typeof value!=='string' || !value.trim()) fail('empty');
+  if (value.trim().length>12000) fail('length');
+  return {text:value.trim()};
 }
 function measurement(out) {
   const context=out.context || {}, usage=out.usage || {};
@@ -185,13 +222,27 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     }
   }
 
+  const speech=()=>get('speech') || {rev:'0',url:'',model:'',key:'',auto:false};
   async function rpc(p) {
     const cfg = get('settings');
     if (p.op === 'settings') {
       const {key,...rest} = cfg;
-      return {...rest, hasKey:!!key,callback:callback()};
+      return {...rest, hasKey:!!key,callback:callback(),speech:publicSpeech(speech())};
     }
     if (p.rev !== cfg.rev) fail('stale');
+    if (p.op==='configureSpeech' || p.op==='transcribe') {
+      const saved=speech();
+      if (saved.rev!==p.speechRev) fail('stale');
+      if (p.op==='configureSpeech') {
+        const next=speechSettings(p,saved);
+        put('speech',next);
+        return publicSpeech(next);
+      }
+      if (!saved.url) fail('url');
+      const result=await transcribe(request,saved,p.audio);
+      if (speech().rev!==saved.rev) fail('stale');
+      return result;
+    }
     if (p.op === 'configure') {
       if (running || db.prepare('SELECT 1 FROM jobs WHERE deadline>0').get()) fail('busy');
       const next = settings(p,cfg);
@@ -298,7 +349,7 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
       return answer(200,await rpc(await json(req)));
     } catch (err) {
       if (err.message==='conflict') return answer(409,{error:'conflict'});
-      return answer(400,{error:/^(busy|garden|url|model|key|stale|HTTP \d{3})$/.test(err.message)?err.message:'failed'});
+      return answer(400,{error:/^(busy|garden|url|model|key|stale|format|empty|length|HTTP \d{3})$/.test(err.message)?err.message:'failed'});
     }
   });
   let timer;

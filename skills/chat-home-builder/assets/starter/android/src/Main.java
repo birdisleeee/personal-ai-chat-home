@@ -51,7 +51,7 @@ public final class Main extends Activity {
             }
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r) {
                 String url=r.getUrl().toString(),name=url.equals(ORIGIN)?"index.html":url.startsWith(ORIGIN)?url.substring(ORIGIN.length()):"";
-                if (Arrays.asList("index.html","config.js","store.js","extras.js","app.js","style.css").contains(name)) {
+                if (Arrays.asList("index.html","config.js","store.js","extras.js","voice.js","bubbles.js","app.js","style.css").contains(name)) {
                     String type=name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":"text/javascript";
                     try {
                         HashMap<String,String> h=new HashMap<>();
@@ -132,7 +132,7 @@ public final class Main extends Activity {
                     else answer=home.dispatch(p).toString();
                 } catch(Exception e) {
                     String msg=String.valueOf(e.getMessage());
-                    if (!msg.matches("key|model|garden|stale|url|busy|HTTP [0-9]{3}")) msg="failed";
+                    if (!msg.matches("key|model|garden|stale|url|busy|empty|format|length|HTTP [0-9]{3}")) msg="failed";
                     answer="{\"error\":\""+msg+"\"}";
                 }
                 final String code="window.homeResponse("+id+",JSON.parse("+JSONObject.quote(answer)+"))";

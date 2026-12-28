@@ -108,13 +108,14 @@
       const face=node('span','','conversation-avatar');
       paintFace(face,c,'peer');
       const copy=node('div',undefined,'conversation-copy');
-      copy.append(node('strong',c.name,'conversation-name'),node('span',c.buffer?.length?'[待发送] '+c.buffer.at(-1).text:last?describe(last):'还没有消息','conversation-preview'));
+      copy.append(node('strong',c.name,'conversation-name'),node('span',c.buffer?.length?'[待发送] '+(c.buffer.at(-1).text || '[语音]'):last?describe(last):'还没有消息','conversation-preview'));
       row.append(face,copy,node('time',last?shortTime(last.time):'','conversation-time'));
       return row;
     });
     $('chats').replaceChildren(...(rows.length ? rows : [node('p', '没有匹配的会话', 'empty')]));
   }
   function openChat(id) {
+    cancelRecording();
     if (current && chats.has(current) && stage.clientHeight) positions.set(current, stage.scrollTop);
     current = id;
     writeLocal('current', id);
@@ -139,17 +140,86 @@
     el.src = resource(m);
     return el;
   }
+  const controls=window.bubbleControls({node,button,stage,toast,resource});
+  const expanded=new Set();
+  const copyText=m=>m.text || m.transcript || '';
+  function selectedItems(chat) {
+    const staged=(chat.buffer||[]).map(m=>({...m,role:'user',time:m.time||chat.updated,staged:true}));
+    return [...chat.messages,...staged].filter(m=>selected.has(m.id));
+  }
+  async function copy(text) {
+    if (!text) return toast('这条消息还没有可复制的文字');
+    try {await navigator.clipboard.writeText(text);toast('已复制');}
+    catch {
+      show('手动复制');
+      const area=node('textarea');area.value=text;area.readOnly=true;area.rows=6;
+      content.append(area);area.select();
+    }
+  }
+  function bindBubble(row,bubble,m,chat,staged=false) {
+    if (selected) {
+      const pick=button(selected.has(m.id)?'●':'○',null,'pick');
+      pick.setAttribute('aria-label','选择消息');
+      pick.setAttribute('aria-pressed',selected.has(m.id));
+      row.classList.toggle('chosen',selected.has(m.id));
+      row.append(pick);
+      row.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        if(selected.has(m.id))selected.delete(m.id);else selected.add(m.id);
+        renderRoom();
+      },true);
+      bubble.inert=true;
+      return;
+    }
+    const actions=[];
+    if(m.kind==='voice') actions.push({icon:'📝',label:'转文字',run:()=>{
+      if(expanded.has(m.id))expanded.delete(m.id);
+      else {
+        expanded.add(m.id);
+        if(!copyText(m) && !m.needsText && tools.config.speech?.url && !recognizing.has(m.id)) {
+          convertVoice(chat.id,m,false,staged,true);
+          return;
+        }
+      }
+      renderRoom();
+    }});
+    actions.push({icon:'📋',label:'复制',run:()=>{
+      const range=getSelection();
+      const fragment=range?.anchorNode && bubble.contains(range.anchorNode) && bubble.contains(range.focusNode)?range.toString():'';
+      copy(fragment||copyText(m));
+    }},{icon:'☑️',label:'多选',run:()=>{selected=new Set([m.id]);renderRoom();}});
+    controls.attach(bubble,actions);
+  }
+  function voiceBubble(m,chat,staged) {
+    const stack=node('div',undefined,'voice-stack');
+    const bubble=node('div',undefined,'message-bubble bubble voice');
+    bubble.append(controls.player(m));
+    stack.append(bubble);
+    const active=recognizing.has(m.id);
+    if(expanded.has(m.id) || m.needsText || active) {
+      const card=node('div',undefined,'message-bubble voice-transcript');
+      const hint=tools.config.speech?.url?m.error || '转写已中断，请重试':
+        tools.enabled?'请在设置里配置语音转文字':'离线版只能保留语音';
+      card.append(node('div',active?'正在转写…':copyText(m)||hint,'voice-copy'));
+      const ops=node('div',undefined,'voice-ops');
+      if(!active && !copyText(m)) {
+        if(tools.config.speech?.url)ops.append(button('重试转写',()=>convertVoice(chat.id,m,!!m.convert,staged,!m.needsText)));
+        else if(tools.enabled)ops.append(button('设置转写',()=>tools.settings(true)));
+      }
+      if(m.needsText) ops.append(button('保留语音',()=>keepVoice(chat.id,m)));
+      else if(!active) ops.append(button('▲ 收起',()=>{expanded.delete(m.id);renderRoom();},'voice-close'));
+      card.append(ops);
+      stack.append(card);
+    }
+    return stack;
+  }
   function renderRow(m, chat) {
     const mine = m.role === 'user';
     const row = node('div', undefined, 'message-row row' + (mine ? ' is-mine mine' : ''));
     row.id = 'msg-' + m.id;
-    const bubble = node('div', undefined, 'message-bubble bubble ' + m.kind);
+    let bubble = node('div', undefined, 'message-bubble bubble ' + m.kind);
     if (m.kind === 'voice') {
-      const audio = node('audio');
-      audio.controls = true;
-      audio.preload = 'metadata';
-      audio.src = resource(m);
-      bubble.append(audio);
+      bubble=voiceBubble(m,chat,false);
     } else if (m.blob) {
       const view = button('', () => preview(m));
       view.append(picture(m));
@@ -158,29 +228,7 @@
     const time = node('time', (m.saved ? '★ ' : '') + shortTime(m.time) + (m.role === 'user' && m.kind !== 'text' && !m.sent ? ' · 仅本机' : ''));
     time.dateTime = new Date(m.time).toISOString();
     row.append(bubble,time);
-    if (selected) {
-      const pick = button(selected.has(m.id) ? '●' : '○', null, 'pick');
-      pick.setAttribute('aria-label', '选择消息');
-      pick.setAttribute('aria-pressed', selected.has(m.id));
-      row.classList.toggle('chosen', selected.has(m.id));
-      row.append(pick);
-      row.addEventListener('click', event => {
-        event.preventDefault(); event.stopPropagation();
-        if (selected.has(m.id)) selected.delete(m.id); else selected.add(m.id);
-        renderRoom();
-      }, true);
-      bubble.inert = true;
-    } else {
-      let timer;
-      const choose = () => { clearTimeout(timer); selected = new Set([m.id]); renderRoom(); };
-      bubble.oncontextmenu = event => {
-        event.preventDefault(); choose();
-      };
-      bubble.onpointerdown = event => {
-        if (event.button===0) timer = setTimeout(choose, 550);
-      };
-      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) bubble.addEventListener(type, () => clearTimeout(timer));
-    }
+    bindBubble(row,bubble,m,chat);
     return row;
   }
   const atBottom = () => stage.scrollHeight - stage.clientHeight - stage.scrollTop < 52;
@@ -188,20 +236,25 @@
   function status() {
     const chat = chats.get(current);
     const busy = pending.has(current) || !!chat?.wait;
-    const typed=!!input.value.trim(), count=chat?.buffer?.length||0;
+    const typed=$('talk').hidden && !!input.value.trim(), count=chat?.buffer?.length||0;
+    const voice=chat?.buffer?.some(p=>p.kind==='voice');
+    const waiting=chat?.buffer?.some(p=>p.needsText || recognizing.has(p.id));
     $('send').hidden = !typed && !count;
-    $('send').disabled=busy;
+    $('send').disabled=busy || recording || (!typed && waiting);
     $('composer').classList.toggle('has-text',!!typed || !!count);
     $('send').querySelector('use').setAttribute('href',typed?'#arrow':'#check');
     $('send').setAttribute('aria-label',typed?'暂存消息':'确认发送');
     $('more').hidden=!!typed;
     $('send').title=typed?'暂存一段':'确认发送整轮';
     for (const id of ['attach', 'record', 'emoji']) $(id).disabled = busy;
-    const info = busy ? (pending.get(current)==='stage'?'': '正在等待回复…') : count ? '已暂存 '+count+' 段 · 点气泡修改，点 ✓ 发送' : chat?.issue;
+    const voiceHint=waiting?(chat.buffer.some(p=>recognizing.has(p.id))?'正在转写…':'语音待处理 · 可保留语音或移除'):
+      voice && chat.buffer.every(p=>!p.text)?'仅本机 · 长按可转文字 · 点 ✓ 加入聊天':'';
+    const info = busy ? (pending.get(current)==='stage'?'': '正在等待回复…') : voiceHint || (count ? '已暂存 '+count+' 段 · 点气泡修改，点 ✓ 发送' : chat?.issue);
     $('notice').hidden = !info;
     $('notice').textContent = info || '';
   }
   function renderRoom() {
+    controls.close();
     const chat = chats.get(current);
     const top = stage.scrollTop, follow = atBottom();
     $('name').textContent = chat.name;
@@ -223,10 +276,11 @@
     $('composer').hidden = !!selected;
     $('selection').hidden = !selected;
     if (selected) {
-      const items = chat.messages.filter(m => selected.has(m.id));
+      const items = selectedItems(chat);
       $('selection').firstElementChild.textContent = '已选 ' + items.length;
-      $('copy').disabled = !items.some(m => m.text);
-      $('shot').disabled = $('save').disabled = !items.length;
+      $('copy').disabled = !items.some(copyText);
+      $('shot').disabled = !items.length;
+      $('save').disabled = !items.length || items.some(m=>m.staged);
       $('save').textContent = items.length && items.every(m => m.saved) ? '移出小录' : '收入小录';
     }
     status();
@@ -245,7 +299,7 @@
     }
     // Legacy unsolicited events used their event ID as the turn ID, but
     // did not carry trusted source metadata. Keep those on this device.
-    const history = chat.messages.filter(m => m.kind==='text' && m.channel===tools.config.channel &&
+    const history = chat.messages.filter(m => (m.kind==='text' || (m.kind==='voice' && m.sent && m.text)) && m.channel===tools.config.channel &&
       m.turnId!==clientInputId && (!m.eventId || m.originKnown || m.turnId!==m.eventId))
       .slice(-19).map(m=>({role:m.role==='agent'?'assistant':'user',content:m.text}));
     if (!image) history.push({role:'user',content:text});
@@ -276,7 +330,7 @@
         blob = new Blob([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],{type:prefix.slice(5,-7)});
       }
       if (blob instanceof Blob && blob.size && blob.size<=limit &&
-          ((['image','sticker'].includes(kind) && isPhoto(blob)) || (kind==='voice' && blob.type.startsWith('audio/')))) return {kind,blob};
+          ((['image','sticker'].includes(kind) && isPhoto(blob)) || (kind==='voice' && blob.type.startsWith('audio/')))) return kind==='voice'?{kind,blob,transcript:typeof text==='string'?text.slice(0,12000):''}:{kind,blob};
       throw new Error('part');
     });
   }
@@ -370,14 +424,21 @@
   // 每段先落在当前聊天的待发送区，确认时统一分配 turnId。
   function showBuffer(chat) {
     const rows = (chat.buffer || []).map(part => {
-      const row=node('div',undefined,'message-row is-mine');
-      const item=button(part.text,()=>review(part),'message-bubble');
-      if (part.blob) item.prepend(picture(part));
-      row.append(node('small','待发送'),item);
+      const row=node('div',undefined,'message-row row mine is-mine');
+      const voice=part.kind==='voice';
+      const item=voice?voiceBubble(part,chat,true):button(part.text,()=>review(part),'message-bubble');
+      if (!voice && part.blob) item.prepend(picture(part));
+      row.append(node('small','待发送'));
+      if(voice && !selected) {
+        const remove=button('×',()=>removeVoice(chat.id,part),'voice-remove');
+        remove.setAttribute('aria-label','移除语音');row.append(remove);
+      }
+      row.append(item);
+      bindBubble(row,item,part,chat,true);
       return row;
     });
     $('buffer').replaceChildren(...rows);
-    $('buffer').hidden = !!selected || !rows.length;
+    $('buffer').hidden = !rows.length;
   }
   function review(part) {
     const id=current;
@@ -397,22 +458,26 @@
   }
   async function sendText(event,image=null,caption='') {
     event.preventDefault();
-    const id=current,original=input.value,chat=chats.get(id);
-    if (selected || pending.has(id) || chat.wait) return;
-    const waiting=chat.buffer || [];
+    const id=current,original=$('talk').hidden?input.value:'',chat=chats.get(id);
+    if (selected || recording || pending.has(id) || chat.wait) return;
+    if(writes.has(id)) {
+      try {await writes.get(id);} catch {return;}
+      if(current!==id || pending.has(id) || chats.get(id).wait || selected || recording)return;
+    }
+    const waiting=chats.get(id).buffer || [];
     const value=image?caption.trim()||'请描述这张图片。':original.trim();
     const added=value ? (readLocal('split')==='off'||image?[value]:paragraphs(value)).map(text=>({
       kind:image?'image':'text',id:uid(),text,blob:image,channel:tools.config.channel
     })) : [];
     const pieces=waiting.concat(added);
     if (!pieces.length) return;
-    if (pieces.filter(v=>v.blob).length>1) return toast('请先发送已有图片，一轮最多上传一张。');
-    const parts=pieces.map(v=>v.text),text=parts.join('\n\n');
+    if (pieces.filter(v=>v.kind==='image').length>1) return toast('请先发送已有图片，一轮最多上传一张。');
+    const parts=pieces.map(v=>v.text).filter(Boolean),text=parts.join('\n\n');
     if (pieces.length>128 || text.length>12000) return toast('每轮最多 128 段、12000 字，请拆开发送。');
     if (added.length) {
       pending.set(id,'stage'); status();
       try {
-        await change(id,c=>{c.buffer=pieces;});
+        await change(id,c=>{c.buffer=(c.buffer||[]).concat(added);});
         if (image) panel.close();
         else if ((drafts.get(id)??readLocal('draft-'+id))===original) {
           draft(id,'');
@@ -426,9 +491,10 @@
       finally {pending.delete(id); if(current===id)status();}
       return;
     }
-    image=pieces.find(v=>v.blob)?.blob;
+    if (pieces.some(p=>p.needsText || recognizing.has(p.id))) return;
+    image=pieces.find(v=>v.kind==='image')?.blob;
     if (image && mode!=='api') return toast('待发送图片需要可看图的服务。请先在设置接入或移除图片。');
-    if (pieces.some(v=>v.channel!==tools.config.channel) && !confirm('接入已变化，将待发送内容交给当前服务？')) return;
+    if (pieces.some(v=>v.text && v.channel!==tools.config.channel) && !confirm('接入已变化，将待发送内容交给当前服务？')) return;
     const turnId=uid();
     pending.set(id,turnId);status();
     try {
@@ -437,14 +503,21 @@
         const base={turnId,channel:tools.config.channel,role:'user',time:c.updated};
         let partIndex=0;
         for(const part of pieces){
+          if(part.kind==='voice') {
+            c.messages.push({...base,id:part.id,partIndex:partIndex++,kind:'voice',blob:part.blob,
+              duration:part.duration,peaks:part.peaks,text:part.text,transcript:part.transcript,sent:!!part.text});
+            continue;
+          }
           if(part.blob)c.messages.push({...base,id:part.id,partIndex:partIndex++,kind:'image',blob:part.blob,sent:true});
           c.messages.push({...base,id:uid(),partIndex:partIndex++,kind:'text',text:part.text});
         }
         c.buffer=[];
+        if(!text) return;
         c.wait={id:turnId,until:Date.now()+(mode==='api'&&!tools.native?310000:80000)};
         c.issue=''; c.issueTurn=null; delete c.checkUntil;
       });
       if(current===id) stage.scrollTop=stage.scrollHeight;
+      if (!text) return;
       try {
         const result=await reply(chats.get(id),text,turnId,image,parts);
         if (result.queued) await poll(id);
@@ -644,105 +717,119 @@
     }
     content.append(grid, button('从图片添加表情包', () => pickFile('sticker')), node('small', '表情只保存在当前会话。'));
   }
-  let cancelRecording;
+  let recording=false;
+  const recognizing=new Map();
   function voiceMode(on) {
     $('talk').hidden=!on;
+    $('record').querySelector('use').setAttribute('href',on?'#keyboard':'#wave');
     input.parentElement.hidden=on;
     $('record').setAttribute('aria-label',on?'切换文字':'切换语音');
     $('tray').hidden=true;
     if(!on) resizeInput();
+    status();
   }
-  async function record(pointerId) {
-    if (panel.open) return;
-    cancelRecording?.();
-    show('录制语音');
-    const id = current, note = node('p', '请允许使用麦克风。');
-    content.append(note);
-    let stream, recorder, timer, url, closed = false;
-    const stopTracks = () => stream?.getTracks().forEach(t => t.stop());
-    function detach() {
-      window.removeEventListener('pointerup', finish, true);
-      window.removeEventListener('pointercancel', finish, true);
-      window.removeEventListener('blur', finish);
-      document.removeEventListener('visibilitychange', hidden);
-    }
-    function cancel() {
-      detach();
-      closed = true;
-      clearTimeout(timer);
-      if (recorder?.state === 'recording') recorder.stop();
-      stopTracks();
-      if (url) URL.revokeObjectURL(url);
-    }
-    function hidden() {
-      if (document.hidden && (!recorder || recorder.state==='recording')) {
-        cancel();
-        panel.close();
-      }
-    }
-    function finish(event) {
-      if (event.type !== 'blur' && event.pointerId !== pointerId) return;
-      detach();
-      // The permission prompt can outlive the press. Never record a released hold.
-      if (!recorder || event.type !== 'pointerup') {
-        cancel();
-        panel.close();
-      } else if (recorder.state === 'recording') recorder.stop();
-    }
-    cancelRecording = cancel;
-    document.addEventListener('visibilitychange',hidden);
-    window.addEventListener('blur', finish);
-    if (pointerId !== undefined) {
-      window.addEventListener('pointerup', finish, true);
-      window.addEventListener('pointercancel', finish, true);
-    }
+  function forgetAudio(id) {
+    const url=urls.get(id);
+    if (url) URL.revokeObjectURL(url);
+    urls.delete(id);
+  }
+  // A result may only update the exact pending item that requested it.
+  function editVoice(chat,part,update) {
+    return change(chat,c=>{
+      c.buffer=(c.buffer||[]).flatMap(v=>{
+        if (v.id!==part.id || v.kind!=='voice') return [v];
+        const next=update(v);
+        return next?[next]:[];
+      });
+    });
+  }
+  async function removeVoice(chat,part) {
+    recognizing.delete(part.id);expanded.delete(part.id);
+    try {await editVoice(chat,part,()=>null);forgetAudio(part.id);}
+    catch(e){problem(e);}
+  }
+  async function keepVoice(chat,part) {
+    recognizing.delete(part.id);expanded.delete(part.id);
+    try {await editVoice(chat,part,v=>({...v,needsText:false,error:'',convert:false}));}
+    catch(e){problem(e);}
+  }
+  async function convertVoice(chat,part,asText,staged=true,preview=false) {
+    if (recognizing.has(part.id) || (staged && pending.has(chat))) return;
+    if (!staged && !chats.get(chat)?.messages.some(m=>m.id===part.id))return;
+    const speech=tools.config.speech;
+    const job={};
+    recognizing.set(part.id,job);
+    const live=()=>recognizing.get(part.id)===job;
+    if (chat===current) renderRoom();
+    let text=copyText(part), error='';
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (closed || !panel.open || current !== id || document.hidden) {
-        stopTracks();
-        if (!closed) { cancel(); panel.close(); }
+      if (!text) {
+        const audio=await tools.dataURL(part.blob);
+        if (!live()) return;
+        const result=await tools.call('transcribe',{audio,speechRev:speech.rev});
+        if (!result.text?.trim()) throw new Error('empty');
+        text=result.text.trim();
+      }
+    } catch(e) {
+      error=e.message==='stale'?'转写设置已变化，请刷新后重试':
+        e.message==='empty'?'未识别到文字':e.message==='format'?'接口不支持这段录音的格式':
+        e.message==='length'?'转写超过 12000 字':/^HTTP [0-9]{3}$/.test(e.message)?
+          '转写接口返回 '+e.message:'转写失败，请检查网络和接口';
+    }
+    if (!live()) return;
+    try {
+      if (preview) {
+        // A transcript opened from the menu stays local, including on old messages.
+        await change(chat,c=>{
+          const target=staged?'buffer':'messages';
+          c[target]=(c[target]||[]).map(m=>live() && m.id===part.id && m.kind==='voice'?
+            {...m,transcript:error?'':text,error}:m);
+        });
         return;
       }
-      recorder = new MediaRecorder(stream);
-      const chunks = [];
-      recorder.ondataavailable = event => chunks.push(event.data);
-      recorder.onerror = () => { cancel(); note.textContent = '录音中断，请重试。'; };
-      recorder.onstop = () => {
-        detach();
-        clearTimeout(timer); stopTracks();
-        if (closed || !panel.open || current !== id) return;
-        const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type });
-        if (!blob.size || blob.size > limit) { content.replaceChildren(node('p', '录音为空或超过 8 MiB，请重新录制。')); return; }
-        const audio = node('audio'); audio.controls = true;
-        url = URL.createObjectURL(blob); audio.src = url;
-        content.replaceChildren(audio, node('small', '试听后添加到本机，不上传或转写。'),
-          button('添加到聊天', () => addMedia(id, { kind: 'voice', blob }), 'primary'));
-      };
-      recorder.start();
-      note.textContent = '正在录音，最长 60 秒。关闭可取消。';
-      const stop = button('停止录音', () => { if (recorder.state === 'recording') recorder.stop(); }, 'primary');
-      content.append(stop);
-      timer = setTimeout(() => stop.click(), 60000);
-    } catch {
-      detach();
-      stopTracks();
-      if (!closed) note.textContent = '无法录音，请检查浏览器的麦克风权限。';
+      await editVoice(chat,part,v=>{
+        if (!live()) return v;
+        if (error) return {...v,needsText:true,convert:asText,error};
+        if (asText) return {kind:'text',id:v.id,text,channel:v.channel};
+        return {...v,text,needsText:false,error:''};
+      });
+      if (asText && !error) {expanded.delete(part.id);forgetAudio(part.id);}
+    } catch(e) {problem(e);}
+    finally {
+      if (live()) {
+        recognizing.delete(part.id);
+        if (chat===current) renderRoom();
+      }
     }
   }
+  async function stageVoice(chat,blob,duration,convert,peaks) {
+    const speech=tools.config.speech;
+    const needsText=convert || !!(speech?.url && speech.auto);
+    const part={id:uid(),kind:'voice',text:'',blob,duration,peaks,time:Date.now(),channel:tools.config.channel,needsText,convert};
+    pending.set(chat,'stage');
+    try {
+      await change(chat,c=>{c.buffer=[...(c.buffer||[]),part];});
+      if (chat===current) stage.scrollTop=stage.scrollHeight;
+    } catch(e) {problem(e);return;}
+    finally {pending.delete(chat);if(chat===current)status();}
+    if (needsText && speech?.url) convertVoice(chat,part,convert);
+  }
+  const cancelRecording=window.installVoice({
+    target:()=>!panel.open && !selected && !pending.has(current) && !chats.get(current)?.wait &&
+      $('home').dataset.view==='detail' ? current:null,
+    store:stageVoice,toast,busy:value=>{recording=value;status();}
+  });
+  document.addEventListener('play',e=>{
+    if (e.target.tagName==='AUDIO') {
+      for (const audio of document.querySelectorAll('audio')) if (audio!==e.target) audio.pause();
+    }
+  },true);
   $('shot').onclick = async () => {
     const chat=chats.get(current);
-    try {await tools.screenshot(chat,chat.messages.filter(m=>selected.has(m.id)));}
+    try {await tools.screenshot(chat,selectedItems(chat));}
     catch {toast('请减少消息数量，或检查图片能否打开。');}
   };
-  $('copy').onclick = async () => {
-    const text = chats.get(current).messages.filter(m => selected.has(m.id) && m.text).map(m => m.text).join('\n');
-    try { await navigator.clipboard.writeText(text); toast('已复制所选文字'); }
-    catch {
-      show('手动复制');
-      const area = node('textarea'); area.value = text; area.readOnly = true; area.rows = 6;
-      content.append(area); area.select();
-    }
-  };
+  $('copy').onclick=()=>copy(selectedItems(chats.get(current)).map(copyText).filter(Boolean).join('\n'));
   $('save').onclick = async () => {
     const id = current, ids = new Set(selected);
     const saved = $('save').textContent === '收入小录';
@@ -752,17 +839,9 @@
     } catch (err) { problem(err); }
   };
   $('cancel').onclick = () => { selected = null; renderRoom(); };
-  $('record').hidden = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
-  $('record').onclick = () => voiceMode($('talk').hidden);
-  $('talk').onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    e.preventDefault();
-    record(e.pointerId);
-  };
-  $('talk').onkeydown = e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    if (!e.repeat) record();
+  $('record').onclick = () => {
+    if(recording) cancelRecording();
+    voiceMode($('talk').hidden);
   };
   $('more').onclick=()=>{ $('tray').hidden=!$('tray').hidden; $('more').setAttribute('aria-expanded',!$('tray').hidden); };
   $('garden-entry').onclick=()=>tools.garden(); $('album').onclick=gallery;
@@ -775,14 +854,13 @@
   $('dismiss').onclick = () => panel.close();
   panel.onclose = () => {
     if (panel.open) return;
-    cancelRecording?.(); cancelRecording = null;
     document.body.append($('toast'));
     content.replaceChildren();
   };
-  window.addEventListener('pagehide', () => { cancelRecording?.(); panel.close(); });
+  window.addEventListener('pagehide', () => panel.close());
   $('add').onclick = () => editChat(true);
   $('filter').oninput = renderList;
-  $('back').onclick = () => { positions.set(current, stage.scrollTop); $('home').dataset.view='list';$('room').inert=true;$('rail').inert=false;renderList(); };
+  $('back').onclick = () => { controls.close();cancelRecording(); positions.set(current, stage.scrollTop); $('home').dataset.view='list';$('room').inert=true;$('rail').inert=false;renderList(); };
   $('latest').onclick = () => { stage.scrollTop = stage.scrollHeight; };
   stage.onscroll = refreshLatest;
   $('composer').onsubmit = sendText;
@@ -795,7 +873,7 @@
   document.title = config.title;
   $('home').inert = true;
   try {
-    tools=window.chatTools({node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
+    tools=window.chatTools({speechChanged:()=>renderRoom(),node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
     await tools.init();
     mode=config.reply?'custom':tools.config.mode!=='local'?'api':'local';
     scope=config.storage+':'+(tools.enabled?'api':mode);

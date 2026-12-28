@@ -4,7 +4,7 @@
 
 给自己的 Agent 搭一个日常聊天的「家」。装到安卓手机上，或在电脑里解压运行。聊天界面、接入服务、兴趣花园和搭建说明都在这个仓库里。
 
-**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home.html)
+**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.5.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.5.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.5.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.5.0/Chat-Home.html)
 
 ## 第一次打开
 
@@ -20,7 +20,8 @@
 
 - **聊天和记录**　新建、改名、分组、保存草稿，搜索并定位原消息。长按气泡多选后可以复制、收入小录或保存聊天长图。右上抽屉里的「当前信息窗口」显示接入返回的用量与剩余比例。
 - **分段消息**　输入时用空行分泡，只发起一次请求。回复可按空行展示，Webhook 可指定语义顺序，穿插文字、图片、语音和表情。
-- **图片与声音**　选图后可以只加到本机，也能确认发给支持看图的接口。另有会话相册、自制表情包、本机录音和试听。
+- **图片与声音**　选图后可以只加到本机，也能确认发给支持看图的接口。另有会话相册和自制表情包。
+- **按住说话**　左滑取消，右滑转文字，松手先放入待发送区。可试听或修改文字，点 ✓ 提交。长按语音气泡可在原声下方展开文字、复制或多选。录音默认只留本机，安卓和桌面服务可在「设置 → 语音转文字」[配置独立接口](frontend/README.md#语音转文字)。
 - **自定义美化**　默认沿用[原聊天模板](templates/chat-layout/README.md)的中性灰白。进入「当前聊天外观」可调整双头像、壁纸、背景、两侧气泡颜色、磨砂、透明度、字号和圆角。
 - **兴趣花园**　返回聊天列表，在会话卡片外打开，直接写手记。接入后可以探索一次或开启每天探索。只发送主题，手机系统或电脑服务负责调度，生成结果保存在花园。
 

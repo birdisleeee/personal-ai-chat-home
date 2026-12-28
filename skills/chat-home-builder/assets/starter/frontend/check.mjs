@@ -11,7 +11,17 @@ import { createChatServer } from './serve.mjs';
 const dir=mkdtempSync(join(tmpdir(),'chat-home-test-'));
 const requests=[];
 const secret=randomUUID();
+const audioCalls=[];
+let answerSpeech, releaseSpeech;
 async function request(url,options) {
+  if (options.body instanceof FormData) {
+    assert.equal(options.redirect,'error');
+    assert.equal(options.method,'POST');
+    audioCalls.push({url,headers:options.headers,file:options.body.get('file'),model:options.body.get('model')});
+    if (url.endsWith('/delay')) await new Promise(resolve=>{releaseSpeech=resolve;});
+    if (url.endsWith('/busy')) return new Response(null,{status:429});
+    return Response.json(answerSpeech);
+  }
   const payload=JSON.parse(options.body);
   requests.push({url,payload,headers:options.headers});
   assert.equal(options.redirect,'error');
@@ -75,6 +85,62 @@ try {
   await post('saveGarden',{version:0,topic:'纸艺',note:'不向模型发送的手记'});
   assert.equal(requests.length,0);
   assert((await configure('api','api')).hasKey);
+  // Speech has a separate destination, revision and credential.
+  const audio='data:audio/webm;codecs=opus;base64,AQID';
+  let speechRev=first.speech.rev;
+  const transcribe=(status=200,data={})=>post('transcribe',{speechRev,audio,...data},status);
+  const setup=async(path,extra={})=>{
+    const saved=await post('configureSpeech',{speechRev,url:path?base+path:'',model:'demo',auto:true,...extra});
+    assert(!('key' in saved));
+    speechRev=saved.rev;
+    return saved;
+  };
+  assert.equal((await transcribe(400)).error,'url');
+  for (const url of ['http://example.invalid','https://example.invalid/?token=1','https://name@example.invalid','bad']) {
+    assert.equal((await post('configureSpeech',{speechRev,url,model:''},400)).error,'url');
+  }
+  const voiceKey=randomUUID();
+  assert((await setup('/speech',{key:voiceKey})).hasKey);
+  assert((await setup('/speech')).hasKey);
+  const checked=await post('settings');
+  assert(checked.speech.auto && checked.speech.hasKey && !('key' in checked.speech));
+  assert.equal(checked.rev,rev);
+  for (const audio of ['data:text/plain;base64,AQID','data:audio/webm;base64,','data:audio/wav;base64,A!!!!']) {
+    assert.equal((await transcribe(400,{audio})).error,'format');
+  }
+  assert.equal(audioCalls.length,0);
+  answerSpeech={text:'  一段语音  '};
+  assert.deepEqual(await transcribe(200,{url:base+'/other'}),{text:'一段语音'});
+  const [recorded]=audioCalls;
+  assert.equal(recorded.url,base+'/speech');
+  assert.equal(recorded.headers.Authorization,'Bearer '+voiceKey);
+  assert.equal(recorded.file.name,'recording.webm');
+  assert.equal(recorded.model,'demo');
+  assert.deepEqual([...await recorded.file.bytes()],[1,2,3]);
+  assert(!(await setup('/next',{model:'',auto:false})).hasKey);
+  answerSpeech={transcript:'另一段'};
+  assert.equal((await transcribe(200,{audio:'data:audio/mp4;base64,AQID'})).text,'另一段');
+  assert.equal(audioCalls.at(-1).headers.Authorization,undefined);
+  assert.equal(audioCalls.at(-1).file.name,'recording.m4a');
+  assert.equal(audioCalls.at(-1).model,null);
+  answerSpeech={text:' '};
+  assert.equal((await transcribe(400)).error,'empty');
+  answerSpeech={text:'长'.repeat(12001)};
+  assert.equal((await transcribe(400)).error,'length');
+  await setup('/busy');
+  assert.equal((await transcribe(400)).error,'HTTP 429');
+  await setup('/delay');
+  answerSpeech={text:'迟到'};
+  const lateVoice=transcribe(400);
+  for(let i=0;i<100 && !releaseSpeech;i++) await new Promise(r=>setTimeout(r,10));
+  assert(releaseSpeech);
+  const previous=speechRev;
+  assert(!(await setup('')).auto);
+  releaseSpeech();
+  assert.equal((await lateVoice).error,'stale');
+  assert.equal((await transcribe(400,{speechRev:previous})).error,'stale');
+  assert.equal((await post('settings')).rev,rev);
+  console.log('PASS speech isolation, consent, multipart, key rotation, errors and late response');
   await send('msg1');await send('msg1');
   const duplicate={conversationId:chat,clientInputId:'msg1',text:'问',history:[{content:'问',role:'user'}]};
   await post('chat',duplicate);
