@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "0.4.0",
+  "contentVersion": "0.4.1",
   "files": [
     {
       "path": ".gitattributes",
@@ -45,7 +45,7 @@
     {
       "path": "android/AndroidManifest.xml",
       "bytes": 1336,
-      "sha256": "b14f61defd997c22106bb48d1f47d12475d96039947dfb24f263cba19759f047"
+      "sha256": "2a5917afcd7cbd5f4576986239f52df6d25a1f1a0ff165ba9d45d6fadda1a766"
     },
     {
       "path": "android/README.md",
@@ -239,8 +239,8 @@
     },
     {
       "path": "frontend/app.js",
-      "bytes": 35896,
-      "sha256": "fb494c079e3f951934167c4ad7673bcfb3dc24832d48acd8fe9567f4cae4fee8"
+      "bytes": 36538,
+      "sha256": "1341b19c445411483f0568b2c9c29bba213161f26872f86ed48d75ce7c1604fa"
     },
     {
       "path": "frontend/check.mjs",

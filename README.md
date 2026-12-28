@@ -4,7 +4,7 @@
 
 给自己的 Agent 搭一个日常聊天的「家」。装到安卓手机上，或在电脑里解压运行。聊天界面、接入服务、兴趣花园和搭建说明都在这个仓库里。
 
-**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.0/Chat-Home.html)
+**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.1/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.1/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.1/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.1/Chat-Home.html)
 
 ## 第一次打开
 

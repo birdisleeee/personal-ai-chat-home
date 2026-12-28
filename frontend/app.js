@@ -589,7 +589,7 @@
     }
     content.append(grid, button('从图片添加表情包', () => pickFile('sticker')), node('small', '表情只保存在当前会话。'));
   }
-  let cancelRecording,releaseRecording;
+  let cancelRecording;
   function voiceMode(on) {
     $('talk').hidden=!on;
     input.parentElement.hidden=on;
@@ -597,27 +597,51 @@
     $('tray').hidden=true;
     if(!on) resizeInput();
   }
-  async function record() {
+  async function record(pointerId) {
+    if (panel.open) return;
+    cancelRecording?.();
     show('录制语音');
     const id = current, note = node('p', '请允许使用麦克风。');
     content.append(note);
     let stream, recorder, timer, url, closed = false;
     const stopTracks = () => stream?.getTracks().forEach(t => t.stop());
-    cancelRecording = () => {
+    function detach() {
+      window.removeEventListener('pointerup', finish, true);
+      window.removeEventListener('pointercancel', finish, true);
+      window.removeEventListener('blur', finish);
+    }
+    function cancel() {
+      detach();
       closed = true;
       clearTimeout(timer);
       if (recorder?.state === 'recording') recorder.stop();
       stopTracks();
       if (url) URL.revokeObjectURL(url);
-    };
+    }
+    function finish(event) {
+      if (event.type !== 'blur' && event.pointerId !== pointerId) return;
+      detach();
+      // The permission prompt can outlive the press. Never record a released hold.
+      if (!recorder || event.type !== 'pointerup') {
+        cancel();
+        panel.close();
+      } else if (recorder.state === 'recording') recorder.stop();
+    }
+    cancelRecording = cancel;
+    if (pointerId !== undefined) {
+      window.addEventListener('pointerup', finish, true);
+      window.addEventListener('pointercancel', finish, true);
+      window.addEventListener('blur', finish);
+    }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (closed || !panel.open || current !== id) return stopTracks();
       recorder = new MediaRecorder(stream);
       const chunks = [];
       recorder.ondataavailable = event => chunks.push(event.data);
-      recorder.onerror = () => { cancelRecording(); note.textContent = '录音中断，请重试。'; };
+      recorder.onerror = () => { cancel(); note.textContent = '录音中断，请重试。'; };
       recorder.onstop = () => {
+        detach();
         clearTimeout(timer); stopTracks();
         if (closed || !panel.open || current !== id) return;
         const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type });
@@ -630,10 +654,10 @@
       recorder.start();
       note.textContent = '正在录音，最长 60 秒。关闭可取消。';
       const stop = button('停止录音', () => { if (recorder.state === 'recording') recorder.stop(); }, 'primary');
-      releaseRecording=()=>stop.click();
       content.append(stop);
       timer = setTimeout(() => stop.click(), 60000);
     } catch {
+      detach();
       stopTracks();
       if (!closed) note.textContent = '无法录音，请检查浏览器的麦克风权限。';
     }
@@ -664,16 +688,15 @@
   $('record').hidden = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
   $('record').onclick = () => voiceMode($('talk').hidden);
   $('talk').onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
-    releaseRecording=null;
-    const finish=()=>{
-      window.removeEventListener('pointerup',finish,true); window.removeEventListener('pointercancel',finish,true);
-      releaseRecording?.(); releaseRecording=null;
-    };
-    window.addEventListener('pointerup',finish,true); window.addEventListener('pointercancel',finish,true);
-    record();
+    record(e.pointerId);
   };
-  $('talk').onkeydown = e => {if(e.key==='Enter' || e.key===' ') record();};
+  $('talk').onkeydown = e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    if (!e.repeat) record();
+  };
   $('more').onclick=()=>{ $('tray').hidden=!$('tray').hidden; $('more').setAttribute('aria-expanded',!$('tray').hidden); };
   $('garden-entry').onclick=()=>tools.garden(); $('album').onclick=gallery;
   $('avatars').onclick=customize;
