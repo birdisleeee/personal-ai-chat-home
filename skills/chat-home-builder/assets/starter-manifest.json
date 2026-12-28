@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "0.4.1",
+  "contentVersion": "0.4.2",
   "files": [
     {
       "path": ".gitattributes",
@@ -44,8 +44,8 @@
     },
     {
       "path": "android/AndroidManifest.xml",
-      "bytes": 1336,
-      "sha256": "2a5917afcd7cbd5f4576986239f52df6d25a1f1a0ff165ba9d45d6fadda1a766"
+      "bytes": 1413,
+      "sha256": "6ef2d404e862e39fb7aa2317b0bfcadc93f5eac69aae687764818220bd922b8c"
     },
     {
       "path": "android/README.md",

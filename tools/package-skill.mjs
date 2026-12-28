@@ -36,7 +36,7 @@ entries.set('README.md', Buffer.from(`# 你的 Chat Home 项目\n\n这是离线�
 entries.set('llms.txt', Buffer.from('# Chat Home 项目入口\n\n- [独立前端](frontend/README.md)\n- [Agent实施说明](AGENT_GUIDE.md)\n- [搭建手册](BUILDING.md)\n- [当前范围](BUILD_STATUS.md)\n- [契约](contracts/README.md)\n- [模块地图](docs/01-architecture.md)\n- [消息模型](docs/02-messages.md)\n- [模块任务模板](docs/13-build-with-agent.md)\n'));
 const files = [...entries].map(([name, bytes]) => ({ path: name, bytes: bytes.length,
   sha256: createHash('sha256').update(bytes).digest('hex') })).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-const manifest = JSON.stringify({ formatVersion: 1, contentVersion: '0.4.1', files }, null, 2) + '\n';
+const manifest = JSON.stringify({ formatVersion: 1, contentVersion: '0.4.2', files }, null, 2) + '\n';
 const expected = new Set(files.map(file => file.path));
 function actualTree(dir, prefix = '') {
   if (!fs.existsSync(dir)) return [];
