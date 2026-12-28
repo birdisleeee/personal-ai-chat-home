@@ -1,7 +1,7 @@
 // 单用户服务。只绑定本机，外部反代只能映射 /hooks/message。
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -49,6 +49,13 @@ function measurement(out) {
   if (!Number.isSafeInteger(used) || used<0) return null;
   return {used,limit:Number.isSafeInteger(limit) && limit>0 ? limit : 0};
 }
+// Receipts survive an acknowledgement without retaining a copy of the request.
+function fingerprint(value) {
+  const canonical = JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+  return createHash('sha256').update(canonical).digest('hex');
+}
 function checkedReply(value) {
   if (text(value, 100000)) return value;
   if (!Array.isArray(value) || !value.length || value.length > 128) fail('reply');
@@ -57,7 +64,13 @@ function checkedReply(value) {
     if (typeof dataUrl === 'string' && dataUrl.length < 11200000 &&
       ((['image','sticker'].includes(kind) && /^data:image\/(jpeg|png|gif|webp);base64,/.test(dataUrl)) ||
       (kind === 'voice' && /^data:audio\/(mpeg|mp4|ogg|webm|wav);base64,/.test(dataUrl))) &&
-      /^[A-Za-z0-9+/]+={0,2}$/.test(dataUrl.split(',')[1]) && dataUrl.split(',').length === 2) return {kind,dataUrl};
+      /^[A-Za-z0-9+/]+={0,2}$/.test(dataUrl.split(',')[1]) && dataUrl.split(',').length === 2) {
+      const encoded = dataUrl.split(',')[1];
+      const bytes = Buffer.from(encoded,'base64');
+      if (!bytes.length || bytes.length > 8*1024*1024 || encoded.length % 4 === 1 ||
+          (encoded.includes('=') && encoded.length % 4 !== 0)) fail('media');
+      return {kind,dataUrl};
+    }
     fail('media');
   });
 }
@@ -74,6 +87,15 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     try { work(); db.exec('COMMIT'); }
     catch (err) { db.exec('ROLLBACK'); throw err; }
   }
+  // Existing stores keep their queue, credentials and history. Old receipts
+  // without a digest cannot prove equality and must never trigger a resend.
+  transaction(() => {
+    for (const table of ['jobs','events']) {
+      if (!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='digest'))
+        db.exec('ALTER TABLE '+table+' ADD COLUMN digest TEXT');
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS unread_events ON events(chat) WHERE payload IS NOT NULL');
+  });
   if (!get('settings')) put('settings', settings({ mode:endpoint?'api':'local',url:endpoint,model,key }));
   if (!get('token')) put('token',randomBytes(32).toString('hex'));
   if (!get('garden')) put('garden',{ rev:0,topic:'',at:'',entries:[] });
@@ -122,17 +144,23 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     finally { running = false; garden.rev++; put('garden',garden); }
     return garden;
   }
-  function finish(eventId,chat,id,reply,issue='',usage=null) {
-    if (!validId(eventId) || !validId(chat)) fail('id');
-    const old = db.prepare('SELECT chat FROM events WHERE id=?').get(eventId);
+  function finish(eventId,chat,id,reply,issue='',usage=null,channel) {
+    const internal = id && (eventId==='out-'+id || eventId==='err-'+id);
+    if ((!internal && !validId(eventId)) || !validId(chat) || (id && !validId(id))) fail('id');
+    const job = id && db.prepare('SELECT chat,channel,deadline FROM jobs WHERE id=?').get(id);
+    channel ??= job?.channel;
+    const event = {eventId,conversationId:chat,clientInputId:id,channel,reply,issue,usage};
+    const digest = fingerprint(event);
+    const old = db.prepare('SELECT digest FROM events WHERE id=?').get(eventId);
     if (old) {
-      if (old.chat !== chat) fail('conflict');
+      if (old.digest !== digest) fail('conflict');
       return;
     }
-    if (id && !db.prepare('SELECT id FROM jobs WHERE id=? AND chat=? AND deadline>0').get(id,chat)) fail('job');
+    if (id && (!job || job.chat!==chat || !job.deadline || job.channel!==channel)) fail('job');
     transaction(() => {
       if (id) db.prepare('UPDATE jobs SET deadline=0 WHERE id=?').run(id);
-      db.prepare('INSERT INTO events VALUES (?,?,?)').run(eventId,chat,JSON.stringify({eventId,conversationId:chat,clientInputId:id,reply,issue,usage}));
+      db.prepare('INSERT INTO events(id,chat,payload,digest) VALUES (?,?,?,?)')
+        .run(eventId,chat,JSON.stringify(event),digest);
     });
   }
   const issue = '本次回复未确认，请检查接口。已保留输入，不会自动重发。';
@@ -141,8 +169,13 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
     if (!validId(chat) || !validId(id) || !text(p.text) || !Array.isArray(p.history) || p.history.length > 20 ||
         p.history.some(m => !['user','assistant'].includes(m.role) || !text(m.content,100000)) ||
         (image && !/^data:image\/(png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*$/.test(image))) fail('input');
-    const accepted = db.prepare('INSERT OR IGNORE INTO jobs VALUES (?,?,?,?)').run(id,chat,cfg.channel,Date.now()+300000);
-    if (!accepted.changes) return;
+    const digest=fingerprint({chat,channel:cfg.channel,text:p.text,parts:p.parts,history:p.history,image});
+    const accepted=db.prepare('INSERT OR IGNORE INTO jobs(id,chat,channel,deadline,digest) VALUES (?,?,?,?,?)')
+      .run(id,chat,cfg.channel,Date.now()+300000,digest);
+    if (!accepted.changes) {
+      if (db.prepare('SELECT digest FROM jobs WHERE id=?').get(id).digest!==digest) fail('conflict');
+      return;
+    }
     try {
       const meta={};
       const result = await invoke(cfg,{type:'chat.message',conversationId:chat,clientInputId:id,text:p.text,parts:p.parts,history:p.history,image},meta);
@@ -192,10 +225,25 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
       });
       return {};
     }
+    if (p.op === 'receipt') {
+      if (!validId(p.chat) || !validId(p.clientInputId)) fail('id');
+      const job=db.prepare('SELECT deadline FROM jobs WHERE id=? AND chat=? AND channel=?')
+        .get(p.clientInputId,p.chat,cfg.channel);
+      return {state:!job?'unknown':job.deadline?'pending':'finished'};
+    }
     if (p.op === 'events') {
       if (!validId(p.chat)) fail('chat');
       const row = db.prepare('SELECT payload FROM events WHERE chat=? AND payload IS NOT NULL ORDER BY rowid LIMIT 1').get(p.chat);
-      return row ? JSON.parse(row.payload) : {};
+      if (!row) return {};
+      const event = JSON.parse(row.payload);
+      // A pre-upgrade proactive message has no provable source. Retain it
+      // locally but never label it with the current integration.
+      if (!event.channel) {
+        const job = event.clientInputId && db.prepare('SELECT channel FROM jobs WHERE id=? AND chat=?')
+          .get(event.clientInputId,p.chat);
+        event.channel = job?.channel || null;
+      }
+      return event;
     }
     if (p.op === 'ack') {
       db.prepare('UPDATE events SET payload=NULL WHERE id=? AND chat=?').run(p.eventId,p.chat);
@@ -238,14 +286,18 @@ export function createChatServer({ dir, endpoint, model, key, hook, request = fe
         const cfg = get('settings');
         if (cfg.mode!=='webhook' || req.headers.authorization!=='Bearer '+get('token')) return answer(403);
         const p = await json(req);
+        if (cfg.rev !== get('settings').rev) return answer(409);
+        if (/^(out|err)-/.test(p.eventId)) fail('reserved');
+        if (p.clientInputId != null && p.clientInputId!=='' && !validId(p.clientInputId)) fail('id');
         if (p.clientInputId && db.prepare('SELECT id FROM jobs WHERE id=? AND deadline>0 AND deadline<=?').get(p.clientInputId,Date.now())) return answer(409);
         if (!p.clientInputId && !db.prepare('SELECT 1 FROM jobs WHERE chat=? AND channel=?').get(p.conversationId,cfg.channel)) return answer(409);
-        finish(p.eventId,p.conversationId,p.clientInputId || '',checkedReply(p.reply ?? p.parts ?? p.text),'',measurement(p));
+        finish(p.eventId,p.conversationId,p.clientInputId || '',checkedReply(p.reply ?? p.parts ?? p.text),'',measurement(p),cfg.channel);
         return answer(200,{ok:true});
       }
       if (req.url!=='/rpc' || req.headers.origin!=='http://'+expected || req.headers['x-chat-home']!=='1') return answer(403);
       return answer(200,await rpc(await json(req)));
     } catch (err) {
+      if (err.message==='conflict') return answer(409,{error:'conflict'});
       return answer(400,{error:/^(busy|garden|url|model|key|stale|HTTP \d{3})$/.test(err.message)?err.message:'failed'});
     }
   });

@@ -4,7 +4,7 @@
 
 Build a chat space for your own model or agent. The interface is in Chinese. No provider subscription or key is included.
 
-[Android APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.2/Chat-Home.apk) · [Windows x64 portable](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.2/Chat-Home-Windows-x64.zip) · [Desktop client and server source](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.2/Chat-Home-frontend.zip) · [Standalone offline HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.2/Chat-Home.html)
+[Android APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home.apk) · [Windows x64 portable](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home-Windows-x64.zip) · [Desktop client and server source](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home-frontend.zip) · [Standalone offline HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.4.3/Chat-Home.html)
 
 Install the APK on Android 10+ with an up-to-date WebView, or extract the Windows package and double-click `start.cmd`. For other desktops, run `node frontend/serve.mjs` with Node 22.13+ from the repository and open the printed loopback address.
 

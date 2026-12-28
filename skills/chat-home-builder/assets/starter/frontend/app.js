@@ -118,6 +118,7 @@
     if (current && chats.has(current) && stage.clientHeight) positions.set(current, stage.scrollTop);
     current = id;
     writeLocal('current', id);
+    if (desktopEvents()) poll(id);
     selected = null;
     $('home').dataset.view='detail'; $('rail').inert=true; $('room').inert=false;
     $('tray').hidden=true; voiceMode(false);
@@ -242,7 +243,10 @@
       if (/表情|分段/.test(text)) return [{kind:'text',text:'先说一句。'},{kind:'sticker',text:'🌱'},{kind:'text',text:'换个气泡，接着说。'}];
       return '这句话已经记在当前会话里。\n\n试试发「分段」，看看文字和表情怎样一起出现。';
     }
-    const history = chat.messages.filter(m => m.kind==='text' && m.channel===tools.config.channel && m.turnId!==clientInputId)
+    // Legacy unsolicited events used their event ID as the turn ID, but
+    // did not carry trusted source metadata. Keep those on this device.
+    const history = chat.messages.filter(m => m.kind==='text' && m.channel===tools.config.channel &&
+      m.turnId!==clientInputId && (!m.eventId || m.originKnown || m.turnId!==m.eventId))
       .slice(-19).map(m=>({role:m.role==='agent'?'assistant':'user',content:m.text}));
     if (!image) history.push({role:'user',content:text});
     const args = {conversationId:chat.id,clientInputId,text,history,parts};
@@ -258,7 +262,12 @@
     return (text.includes('~~~') || text.includes(String.fromCharCode(96).repeat(3))?[text]:text.split(/\r?\n[ \t]*\r?\n+/)).map(s=>s.trim()).filter(Boolean);
   }
   function normalize(value) {
-    const parts = typeof value==='string'?paragraphs(value).map(text=>({kind:'text',text})):value;
+    let parts = value;
+    if (typeof value==='string') {
+      const split = paragraphs(value);
+      // Keep long plain-text replies intact, including their original spacing.
+      parts = (split.length>128 ? [value] : split).map(text=>({kind:'text',text}));
+    }
     if (!Array.isArray(parts) || !parts.length || parts.length>128) throw new Error('reply');
     return parts.map(({kind,text,blob,dataUrl})=>{
       if (['text','sticker'].includes(kind) && typeof text==='string' && text.trim()) return {kind,text};
@@ -271,44 +280,92 @@
       throw new Error('part');
     });
   }
+  // Bind each warning to its own input. For an old store, the last input
+  // is the only one that could have left a visible warning.
+  function unconfirmed(c,turnId,issue) {
+    if (c.wait?.id!==turnId) return;
+    delete c.wait;
+    c.issue=issue;
+    c.issueTurn=turnId;
+    // A POST can still arrive after its connection failed. Only retry reads.
+    if (desktopEvents()) c.checkUntil=Date.now()+310000;
+  }
   async function receive(id,event) {
     const {clientInputId,eventId,issue} = event;
     const turnId = clientInputId || eventId;
     const chat=chats.get(id);
-    if (!chat || (eventId && chat.messages.some(m=>m.eventId===eventId))) return;
-    if (clientInputId && !chat.messages.some(m=>m.turnId===clientInputId && m.role==='user')) throw new Error('unknown');
-    const parts = issue?[]:normalize(event.reply);
+    if (!chat || (eventId && (chat.lastEvent===eventId || chat.messages.some(m=>m.eventId===eventId)))) return;
+    const input=clientInputId && chat.messages.find(m=>m.turnId===clientInputId && m.role==='user');
+    if (clientInputId && !input) throw new Error('unknown');
+    const channel=eventId ? event.channel || null : input?.channel;
+    if (eventId && event.conversationId!==id) throw new Error('source');
+    if (eventId && input && input.channel && channel && input.channel!==channel) throw new Error('source');
+    const parts = issue ? [] : normalize(event.reply);
     await change(id,c=>{
       c.updated = Date.now();
-      if (!issue && (clientInputId || event.usage)) {
-        c.measurement = event.usage ? {...event.usage,channel:tools.config.channel}:null;
+      if (eventId) c.lastEvent=eventId;
+      let latest;
+      for(let i=c.messages.length-1;i>=0;i--) {
+        const m=c.messages[i];
+        if (m.role==='user' && m.channel!==undefined) { latest=m.turnId; break; }
       }
-      if (c.wait?.id===clientInputId) {delete c.wait;c.issue=issue||'';}
+      if (!issue && channel===tools.config.channel && (clientInputId ? latest===clientInputId : event.usage)) {
+        c.measurement = event.usage ? {...event.usage,channel}:null;
+      }
+      if (clientInputId && (c.wait?.id===clientInputId ||
+          (!c.wait && c.issue && (c.issueTurn || latest)===clientInputId))) {
+        delete c.wait;
+        c.issue=issue||'';
+        c.issueTurn=issue?clientInputId:null;
+        delete c.checkUntil;
+      }
       parts.forEach((part,partIndex)=>c.messages.push({...part,id:uid(),turnId,eventId,partIndex,role:'agent',
-        channel:tools.config.channel,time:c.updated}));
+        channel,originKnown:!!channel,time:c.updated}));
     });
   }
-  const polling = new Set();
+  const polling = new Set(), retryReads = new Set(), followUp = new Set();
+  function desktopEvents() { return mode==='api' && !tools.native; }
+  // Read after a lost response without replaying the original chat request.
+  // Persist each event before ACK. A lost ACK is safe to retry after reload.
   async function poll(id) {
-    if (polling.has(id) || !chats.has(id)) return;
+    if (!chats.has(id)) return;
+    if (polling.has(id)) { followUp.add(id); return; }
     polling.add(id);
     try {
-      if (mode==='api' && !tools.native) {
-        const event = await tools.call('events',{chat:id});
-        if (event.eventId) {
+      if (desktopEvents()) {
+        for (let count=0;count<16;count++) {
+          const event = await tools.call('events',{chat:id});
+          if (!event.eventId) break;
           await receive(id,event);
           await tools.call('ack',{eventId:event.eventId,chat:id});
+          if (count===15) followUp.add(id);
         }
+        retryReads.delete(id);
       }
     } catch (e) {
       if (e.message==='stale') toast('接入已变化，请刷新。');
+      else retryReads.add(id);
     } finally {
       polling.delete(id);
+      if (followUp.delete(id) && !document.hidden) setTimeout(()=>poll(id),50);
       const wait=chats.get(id)?.wait;
       if (wait && !pending.has(id) && Date.now()>wait.until) {
-        await change(id,c=>{delete c.wait;c.issue='回复未确认，已保留输入，请核对后再发送。';}).catch(problem);
+        await change(id,c=>unconfirmed(c,wait.id,'回复未确认，已保留输入，请核对后再发送。')).catch(problem);
       }
     }
+  }
+  async function reconcile(id,turnId,error) {
+    if (desktopEvents() && error.message!=='conflict') {
+      // Keep the wait while the server is still processing this exact turn.
+      try {
+        const receipt=await tools.call('receipt',{chat:id,clientInputId:turnId});
+        await poll(id);
+        if (receipt.state==='pending' || chats.get(id)?.wait?.id!==turnId) return;
+      } catch { retryReads.add(id); }
+    }
+    const issue=error.message==='conflict'?'发送编号与已有内容冲突，请核对记录。':
+      '回复未确认，输入已保存。请检查接入设置，页面不会自动重发。';
+    await change(id,c=>unconfirmed(c,turnId,issue));
   }
   // 每段先落在当前聊天的待发送区，确认时统一分配 turnId。
   function showBuffer(chat) {
@@ -385,17 +442,15 @@
         }
         c.buffer=[];
         c.wait={id:turnId,until:Date.now()+(mode==='api'&&!tools.native?310000:80000)};
-        c.issue='';
+        c.issue=''; c.issueTurn=null; delete c.checkUntil;
       });
       if(current===id) stage.scrollTop=stage.scrollHeight;
       try {
         const result=await reply(chats.get(id),text,turnId,image,parts);
         if (result.queued) await poll(id);
         else await receive(id,{clientInputId:turnId,reply:mode==='local'?result:result.reply,usage:result.usage});
-      } catch {
-        await change(id,c=>{
-          if (c.wait?.id===turnId) {delete c.wait;c.issue='回复未确认，输入已保存。请检查接入设置，页面不会自动重发。';}
-        });
+      } catch (error) {
+        await reconcile(id,turnId,error);
       }
     } catch(e){problem(e);}
     finally {pending.delete(id);if(current===id) status();}
@@ -609,6 +664,7 @@
       window.removeEventListener('pointerup', finish, true);
       window.removeEventListener('pointercancel', finish, true);
       window.removeEventListener('blur', finish);
+      document.removeEventListener('visibilitychange', hidden);
     }
     function cancel() {
       detach();
@@ -617,6 +673,12 @@
       if (recorder?.state === 'recording') recorder.stop();
       stopTracks();
       if (url) URL.revokeObjectURL(url);
+    }
+    function hidden() {
+      if (document.hidden && (!recorder || recorder.state==='recording')) {
+        cancel();
+        panel.close();
+      }
     }
     function finish(event) {
       if (event.type !== 'blur' && event.pointerId !== pointerId) return;
@@ -628,14 +690,19 @@
       } else if (recorder.state === 'recording') recorder.stop();
     }
     cancelRecording = cancel;
+    document.addEventListener('visibilitychange',hidden);
+    window.addEventListener('blur', finish);
     if (pointerId !== undefined) {
       window.addEventListener('pointerup', finish, true);
       window.addEventListener('pointercancel', finish, true);
-      window.addEventListener('blur', finish);
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (closed || !panel.open || current !== id) return stopTracks();
+      if (closed || !panel.open || current !== id || document.hidden) {
+        stopTracks();
+        if (!closed) { cancel(); panel.close(); }
+        return;
+      }
       recorder = new MediaRecorder(stream);
       const chunks = [];
       recorder.ondataavailable = event => chunks.push(event.data);
@@ -751,12 +818,17 @@
     const last = readLocal('current');
     openChat(chats.has(last) ? last : chats.keys().next().value);
     $('home').inert = false;
-    const refresh = () => {
+    const refresh = (resume=false) => {
       if (document.hidden) return;
-      for (const c of chats.values()) if (c.wait || (c.id===current && tools.config.mode==='webhook')) poll(c.id);
+      for (const c of chats.values()) {
+        if (c.wait || retryReads.has(c.id) || (desktopEvents() &&
+            (c.checkUntil>Date.now() || (resume && (c.issue || c.id===current)) || (c.id===current && tools.config.mode==='webhook')))) poll(c.id);
+      }
     };
-    setInterval(refresh,2500); refresh();
-    document.addEventListener('visibilitychange',refresh);
+    setInterval(refresh,2500);
+    for (const c of chats.values()) if (c.id!==current && (c.wait || c.issue)) poll(c.id);
+    document.addEventListener('visibilitychange',()=>refresh(true));
+    window.addEventListener('online',()=>refresh(true));
   } catch {
     $('home').replaceChildren(node('p', '无法打开本机记录。请允许浏览器使用 IndexedDB，或在此目录运行 node serve.mjs 后访问本机地址。', 'empty'));
   }

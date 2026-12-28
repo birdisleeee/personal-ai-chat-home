@@ -21,7 +21,7 @@ node tools/check-reference.mjs
 node tools/package-skill.mjs --check
 ```
 
-这些命令分别检查本机静态文件与模拟文字接口、参考回放及 Skill 资料一致性。更新前端、文档或示例后，用 `node tools/package-skill.mjs --write` 同步，再检查变更。浏览器片段在集成后另测；手机触摸、录音、自动播放、键盘和安全区域需要真实设备验收。
+这些命令分别检查本机静态文件与模拟文字接口、参考回放及 Skill 资料一致性。更新前端、文档或示例后，用 `node tools/package-skill.mjs --write` 同步，再检查变更。在可用的 Playwright 与 Chromium 环境运行浏览器回归 `node tools/check-browser.mjs`。使用本机 Chrome 时可设置环境变量 `CHAT_TEST_BROWSER=chrome`。测试使用内存数据库和模拟接入，覆盖切换服务、确认中断、迟到回复和大量积压。手机触摸、录音、自动播放、键盘和安全区域需要真实设备验收。
 
 ## 许可证与素材
 

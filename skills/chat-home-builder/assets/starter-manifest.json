@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "0.4.2",
+  "contentVersion": "0.4.3",
   "files": [
     {
       "path": ".gitattributes",
@@ -45,7 +45,7 @@
     {
       "path": "android/AndroidManifest.xml",
       "bytes": 1413,
-      "sha256": "6ef2d404e862e39fb7aa2317b0bfcadc93f5eac69aae687764818220bd922b8c"
+      "sha256": "137c4c2b0371f7cefadd8c8298854d0236fe22af95f78e204c28e4c59d1469ef"
     },
     {
       "path": "android/README.md",
@@ -234,18 +234,18 @@
     },
     {
       "path": "frontend/README.md",
-      "bytes": 8629,
-      "sha256": "cc79f221fceab69c294c8525fe38f4e5c6f274a62bd95276dbc5f9b4978a8830"
+      "bytes": 9538,
+      "sha256": "b1efb96aa1a563e2867ecbe0e3673c91f080015e4ab7dd7a10153c1df368e3c2"
     },
     {
       "path": "frontend/app.js",
-      "bytes": 36538,
-      "sha256": "1341b19c445411483f0568b2c9c29bba213161f26872f86ed48d75ce7c1604fa"
+      "bytes": 39934,
+      "sha256": "721805fff921f7d1d072404e630b4a84d2e9c055a31e320ed39058447994dc39"
     },
     {
       "path": "frontend/check.mjs",
-      "bytes": 5828,
-      "sha256": "7ceccf461621e56d962f7eb62ef7d7bfb2abc12b93783d1742072b7ce9f95ca2"
+      "bytes": 8058,
+      "sha256": "be6efe0a2330039dfa14ad74ff7e9691da347564a3183f7df2802a5e6ebbdaab"
     },
     {
       "path": "frontend/config.js",
@@ -264,8 +264,8 @@
     },
     {
       "path": "frontend/serve.mjs",
-      "bytes": 15020,
-      "sha256": "163e25c622929029e9174ff9177c380af1e3b3710edf30bcc04db6ad816c47f4"
+      "bytes": 17811,
+      "sha256": "229511a48aba94721ba94f0d8a204ac22ae5b6111905a3bcf9c638a5e2f5a96d"
     },
     {
       "path": "frontend/start.cmd",
