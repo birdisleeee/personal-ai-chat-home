@@ -4,15 +4,63 @@
 
 给自己的 Agent 搭一个日常聊天的「家」。装到安卓手机上，或在电脑里解压运行。聊天界面、接入服务、兴趣花园和搭建说明都在这个仓库里。
 
-**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.html)
+## 第一次使用，怎么接入 API 或 Webhook？
 
-## 第一次打开
+已经装好了？直接看 [设置入口](#2-从这里进入设置) · [兼容 API 填法](#兼容-api) · [Webhook 填法](#webhook) · [测试连接](#4-保存并测试)
 
-1. **安卓**　在 Android 10 或更高版本安装 APK，打开 Chat Home。应用内置手机端服务，可独立使用。建议先更新系统 WebView。
-2. **Windows**　完整解压免安装包，双击 `start.cmd`。浏览器会打开聊天页。保留启动窗口，按 Ctrl+C 可退出服务。其他桌面系统可用下方源码启动。
-3. **配置回复**　点右上角菜单里的「设置」，选择兼容 API、Webhook 或 Ollama，填完整请求地址、模型名和所需密钥。保存后重新打开设置，点「测试已保存的连接」。服务由你提供，测试和聊天可能计费。
+### 1. 选一个适合你的下载包
 
-第一次发送时，输入一段点 **→** 暂存，再写下一段。输入框留空时点 **✓** 整轮发出。没有接口也能用「本地示例」试发“分段”。单文件 HTML 使用固定回复。完整设置需要 APK 或随包启动的服务。
+- **安卓手机**　[下载 Chat-Home.apk](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.apk)。在 Android 10 或更高版本上安装后直接打开，手机自带接入服务，无需电脑。
+- **Windows 电脑**　[下载 Windows x64 免安装包 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-Windows-x64.zip)。先全部解压，再双击 `start.cmd`，保持启动窗口开着。浏览器没有自动打开时，复制窗口里显示的网址访问。
+- **macOS、Linux 或想改代码**　[下载前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-frontend.zip)。安装 Node.js 22.13 或更高版本，在解压目录打开终端，运行 `node serve.mjs`，再打开终端显示的网址。
+- **只想试试界面**　[下载单文件 HTML](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.html)。直接打开就能体验固定回复，试着发一句「分段」。
+
+> **找不到「接入方式」？** 直接打开 `Chat-Home.html` 或 `index.html` 只能离线体验。要连接自己的 AI，请安装 APK，或在电脑上启动服务后打开它提供的网址。
+
+### 2. 从这里进入设置
+
+打开聊天，点联系人名字下面的 **「本地示例」**，也可以点右上角 **☰ → 设置**。如果你在聊天列表，点左上角的滑杆图标。下图红圈中的两个入口都能打开设置。
+
+<img src="assets/setup-chat.png" width="340" alt="聊天界面，点联系人名字下面的本地示例"> <img src="assets/setup-list.png" width="340" alt="聊天列表，点左上角的滑杆按钮">
+
+在设置里往下滑，找到 **「接入方式」**，点显示「本地示例」的下拉框。上方的「聊天辅助」可以先跳过。
+
+<img src="assets/setup-mode.png" width="320" alt="接入方式下拉框，默认选中本地示例">
+
+### 3. 按你手里的资料选一种
+
+- 拿到模型服务商提供的 API Key 和模型名，选 **「兼容 API」**。
+- 拿到 Agent 或工作流提供的消息接收地址，选 **「Webhook」**。
+
+图中的 `example.org` 和 `demo-chat` 只演示格式，请换成自己的地址和模型名。Chat Home 不附带模型或密钥。「上下文窗口上限」可以先留空。
+
+#### 兼容 API
+
+1. **完整请求地址**　填服务商提供的 Chat Completions 完整地址。如果服务商给的基础地址是 `https://example.org/v1`，对应的聊天接口通常是 `https://example.org/v1/chat/completions`。已经有完整地址就直接粘贴。
+2. **模型名**　从服务商的模型列表复制模型 ID，保留大小写和版本号。
+3. **密钥或 Bearer 令牌**　粘贴 API Key 本身，省略 `Bearer` 前缀。服务无需密钥时留空。
+
+<img src="assets/setup-api.png" width="330" alt="兼容 API 填写示例，包括完整请求地址、模型名、密钥和保存设置按钮">
+
+#### Webhook
+
+1. **完整请求地址**　填 Agent 或工作流接收消息的 HTTPS 地址，例如 `https://example.org/webhook`。请使用能接收 JSON POST 的接口，聊天网页地址无法接收这类请求。
+2. **密钥或 Bearer 令牌**　如果服务要求验证，填它提供的令牌本身，否则留空。这里不用填模型名。
+3. **检查返回格式**　测试连接时，服务会收到 `connection.test` 请求，需直接返回带文字的 JSON，例如 `{"reply":"你好"}`。安卓聊天也需要直接返回，电脑还支持异步回调。[查看 Webhook 的收发示例](frontend/README.md#webhook-示例)
+
+<img src="assets/setup-webhook.png" width="330" alt="Webhook 填写示例，包括完整请求地址、可选令牌和保存设置按钮">
+
+已在电脑上安装 Ollama 的用户也可以选「Ollama」。[查看本机接入说明](frontend/README.md#在设置中接入)
+
+### 4. 保存并测试
+
+点 **「保存设置」**，页面会自动刷新。重新进入设置，点 **「测试已保存的连接」**。看到 **「已收到测试回复」** 就可以回去聊天了。测试和聊天可能消耗服务商额度。
+
+<img src="assets/setup-test.png" width="320" alt="保存并重新进入设置后，点测试已保存的连接">
+
+**测试失败时**，先核对完整地址、模型名和密钥。远程地址要用 HTTPS，不能带 `?key=…` 这类参数。手机上的 `127.0.0.1` 指向手机自己，连接电脑上的服务时请填写手机能访问的地址。
+
+**发第一条消息**　输入一段话，点 **→** 暂存。还想补充就继续输入，等输入框为空时点 **✓**，把这一轮一起发出。
 
 <img src="assets/chat-home.png" width="280" alt="原模板双头像、气泡和底部输入栏"> <img src="assets/chat-drawer.png" width="280" alt="会话抽屉里的备注、分组、文件记录、小录、图片、外观和设置">
 
