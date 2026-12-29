@@ -1,7 +1,7 @@
 'use strict';
 (async () => {
   const config = window.ChatHomeConfig;
-  let mode, scope, tools, media, library, delivery;
+  let mode, scope, tools, media, library, delivery, companion, appearance;
   let prefs={groups:[]}, prefStore, editing=null;
   const currentChat=()=>chats.get(current);
   const stamp=t=>day(t)+' '+shortTime(t);
@@ -71,7 +71,8 @@
     $('toast').hidden = true;
     $('panel-title').textContent = title;
     content.replaceChildren();
-    panel.classList.remove('conversation-menu'); panel.classList.toggle('drawer', drawer);
+    panel.querySelector('.assist-back')?.remove();
+    panel.classList.remove('assist-panel','conversation-menu','list-page'); panel.classList.toggle('drawer', drawer);
     panel.scrollTop=0;
     if (!panel.open) panel.showModal();
   }
@@ -120,6 +121,7 @@
     writeLocal('draft-' + id, value);
   }
   function paintFace(el,chat,key) {
+    if(appearance?.paintFace(el,chat,key))return;
     const avatar=chat.custom?.[key];
     el.style.backgroundImage=avatar?'url("'+resource(avatar)+'")':'';
     el.textContent=avatar?'':key==='self'?'我':chat.name==='联系人 A'?'A':initial(chat.name);
@@ -156,6 +158,7 @@
     current = id;
     writeLocal('current', id);
     if (desktopEvents()) poll(id);
+    companion.refresh(id);
     selected = null;
     $('home').dataset.view='detail'; $('rail').inert=true; $('room').inert=false;
     $('tray').hidden=true; voiceMode(false);
@@ -334,11 +337,13 @@
         previous = day(m.time);
         if (previous!==day(Date.now()) || nodes.length) nodes.push(node('div', previous, 'day'));
       }
+      const card=companion.card(m);
+      if(card)nodes.push(card);
       nodes.push(renderRow(m, chat));
     }
     if (!nodes.length) nodes.push(node('p', '写下第一句话吧', 'empty'));
     $('messages').replaceChildren(...nodes);
-    showBuffer(chat); if(selected) $('tray').hidden=true;
+    showBuffer(chat);appearance?.paint(chat); if(selected) $('tray').hidden=true;
     $('composer').hidden = !!selected;
     if(editing && !editing.host.isConnected)editing=null;
     $('selection').hidden = !selected;
@@ -374,6 +379,10 @@
     const photos=pieces.filter(m=>m.kind==='image'&&!m.localOnly);
     if (!photos.length)history.push({role:'user',content:text});
     const args={conversationId:chat.id,clientInputId,text,history,parts};
+    if(tools.config.companion?.recall){
+      const memories=chatRecall(chat.messages,tools.config.channel,clientInputId,text);
+      if(memories.length)Object.assign(args,{memories,companionRev:tools.config.companion.rev});
+    }
     if(photos.length===1)args.image=await tools.dataURL(photos[0].blob);
     else if(photos.length)args.images=await Promise.all(photos.map(m=>tools.dataURL(m.blob)));
     if(media.filesAllowed()){
@@ -478,8 +487,9 @@
         }
       }
       parts.forEach((part,partIndex)=>c.messages.push({...part,id:uid(),turnId,eventId,partIndex,role:'agent',
-        channel,originKnown:!!channel,time:c.updated}));
+        channel,originKnown:!!channel,time:event.followTime||c.updated}));
     });
+    if(clientInputId && !issue)companion.refresh(id);
     delivery.drain(id);
   }
   const polling = new Set(), retryReads = new Set(), followUp = new Set();
@@ -658,7 +668,56 @@
     row.classList.add('focus');
     setTimeout(() => row.classList.remove('focus'), 1600);
   }
+  const listNav=$('list-nav'), narrow=matchMedia('(max-width:760px), (pointer:coarse)');
+  const mobileList=()=>narrow.matches || tools.native;
+  const listDrafts=new Map();
+  function selectListTab(page){
+    $('rail').setAttribute('aria-label',page==='home'?'主页':'聊天列表');
+    for(const tab of listNav.children){
+      const selected=tab.dataset.page===page;
+      const view=$(tab.getAttribute('aria-controls'));
+      if(selected && tab.hasAttribute('aria-current'))view.scrollTop=0;
+      view.hidden=!selected;
+      if(selected)tab.setAttribute('aria-current','page');
+      else tab.removeAttribute('aria-current');
+    }
+  }
+  function listLayout(){
+    const mobile=mobileList();
+    listNav.hidden=!mobile;
+    $('wide-links').hidden=mobile;
+    $('privacy').textContent=mobile?'':mode==='custom'?'自定义接入':tools.label+' · 记录保存在本机';
+    if(!mobile && !$('home-page').hidden){
+      if(panel.classList.contains('list-page'))panel.close();
+      selectListTab('chats');
+    }
+    if(panel.open && panel.classList.contains('conversation-menu'))menu();
+    if(appearance&&currentChat()){renderRoom();renderList();}
+  }
+  function openHomeModule(entry){
+    const page=entry.dataset.module;
+    if(page==='theme')return appearance.open(true);
+    show(entry.textContent.trim(),true);
+    panel.classList.add('list-page');
+    $('home-back').focus({preventScroll:true});
+    const saved=listDrafts.get(page);
+    const host=saved || node('div',undefined,'list-fields');
+    content.append(host);
+    content.scrollTop=0;
+    if(saved)return;
+    // Unsubmitted edits stay in memory while switching between list pages.
+    host.oninput=host.onchange=()=>listDrafts.set(page,host);
+    const done=()=>{if(listDrafts.get(page)===host)listDrafts.delete(page);};
+    tools.garden(host,done);
+  }
+  for(const tab of listNav.children)tab.onclick=()=>selectListTab(tab.dataset.page);
+  for(const entry of $('home-page').querySelectorAll('[data-module]'))entry.onclick=()=>openHomeModule(entry);
+  $('home-back').onclick=()=>panel.close();
   function customize(global=false) {
+    if(mobileList()){
+      if(panel.open)panel.close();
+      return appearance.open(global===true);
+    }
     show(global===true?'统一外观':'当前聊天外观',true);
     tools.customize(currentChat(),global===true);
   }
@@ -705,15 +764,17 @@
       if(id)el.id=id;
       el.prepend(svg);return el;
     };
-    content.append(node('small','对话'),identity,remark,node('small','会话分组'),categories,node('small','模块'),
+    content.append(node('small','对话'),identity,remark,companion.switches(),node('small','会话分组'),categories,node('small','模块'),
       item('find','查找聊天记录',library.search,'search'),item('folder','文件记录',()=>media.gallery('file')),item('folder','小录',library.archive),
-      item('photo','图片',()=>media.gallery()),item('theme','当前聊天外观',customize),item('theme','统一外观',()=>customize(true)),
+      item('photo','图片',()=>media.gallery()),item('theme','当前聊天外观',customize),
+      ...(mobileList()?[]:[item('theme','统一外观',()=>customize(true))]),
       item('tune','设置',tools.settings),contextBox(chat));
   }
   const isPhoto = file => /^image\/(jpeg|png|webp|gif)$/.test(file.type);
   const activeChannel=()=>tools.config.channel || mode;
   function setupTools(){
     const common={node,button,show,content,panel,current:currentChat,jump,change,toast,tools,describe,resource,stamp,problem,uid};
+    companion=window.chatCompanion({...common,render:renderRoom,get:id=>chats.get(id),receive});
     library=window.chatLibrary(common);
     media=window.chatMedia({...common,picture,addMedia,stage:(...args)=>delivery.stage(...args),channel:()=>tools.config.channel,mode:()=>mode});
     delivery=window.chatDelivery({...common,get:id=>chats.get(id),ready:id=>writes.get(id),media,transmit:reply,receive,
@@ -874,7 +935,7 @@
   $('document-file').onclick=()=>media.pick('file');
   $('emoji').onclick=()=>media.stickers();
   document.addEventListener('paste',e=>{
-    if(panel.open || selected || recording || editing || $('home').dataset.view!=='detail')return;
+    if(panel.open || $('chat-appearance-overlay').open || selected || recording || editing || $('home').dataset.view!=='detail')return;
     const files=[...(e.clipboardData?.files||[])];
     if(!files.length)return;
     e.preventDefault();media.prepare(files,files.every(isPhoto)?'image':'file');
@@ -884,6 +945,7 @@
   $('dismiss').onclick = () => panel.close();
   panel.onclose = () => {
     if (panel.open) return;
+    panel.classList.remove('list-page');
     document.body.append($('toast'));
     content.replaceChildren();
   };
@@ -903,7 +965,7 @@
   document.title = config.title;
   $('home').inert = true;
   try {
-    tools=window.chatTools({uid,preferences:()=>prefs,savePreferences,speechChanged:()=>renderRoom(),node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
+    tools=window.chatTools({uid,exportStyle:chat=>appearance?.exportStyle(chat),companionSettings:()=>companion.settings(),preferences:()=>prefs,savePreferences,speechChanged:()=>renderRoom(),node,button,content,show,panel,toast,currentChat:()=>chats.get(current),change,readLocal,writeLocal});
     await tools.init();
     mode=config.reply?'custom':tools.config.mode!=='local'?'api':'local';
     scope=config.storage+':'+(tools.enabled?'api':mode);
@@ -919,10 +981,12 @@
       } catch { /* Storage preference is optional. */ }
     }
     $('mode').onclick=tools.settings;
-    $('privacy').lastElementChild.textContent=mode==='custom'?'自定义接入':tools.label+' · 记录保存在本机';
+    listLayout();
+    narrow.addEventListener('change',listLayout);
     prefStore=await window.openChatStore(scope+':preferences');
     [prefs]=await prefStore.readOrCreate({id:'preferences',revision:0,groups:[]});
     setupTools();
+    appearance=window.createMobileAppearance({preferences:()=>prefs,savePreferences,currentChat,change,uid,preferencesKey:scope,enabled:mobileList,legacy:tools.effective,toast});
     store = await window.openChatStore(scope);
     const first = { ...blank(config.name, tools.config.mode==='local' && mode!=='custom' && config.sample), revision: 0 };
     for (const chat of await store.readOrCreate(first)) chats.set(chat.id, chat);
@@ -937,6 +1001,14 @@
       }
     };
     setInterval(refresh,2500);
+    const readCompanion=()=>{
+      if(document.hidden)return;
+      const chat=currentChat();
+      if(tools.config.companion?.summary && chat.messages.some(m=>m.summary?.state==='pending'))companion.refresh(current);
+      companion.checkInbox();
+    };
+    setInterval(readCompanion,5000);
+    document.addEventListener('visibilitychange',readCompanion);
     for(const c of chats.values()){if(c.id!==current && (delivery.waiting(c)||c.issue))poll(c.id);delivery.drain(c.id);}
     document.addEventListener('visibilitychange',()=>refresh(true));
     window.addEventListener('online',()=>refresh(true));

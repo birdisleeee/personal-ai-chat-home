@@ -7,6 +7,7 @@
   <title>Chat Home</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mobile.css">
   <script defer src="config.js"></script>
   <script defer src="store.js"></script>
   <script defer src="extras.js"></script>
@@ -16,6 +17,8 @@
   <script defer src="appearance.js"></script>
   <script defer src="media.js"></script>
   <script defer src="delivery.js"></script>
+  <script defer src="companion.js"></script>
+  <script defer src="mobile.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -28,6 +31,8 @@
     <symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10h.1m6.8 0h.1M8 14q4 5 8 0"/></symbol>
     <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6V4h7l2 2h9v14H3V6m0 3h18"/></symbol>
     <symbol id="theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+    <symbol id="house" viewBox="0 0 24 24"><path d="m3 10 9-7.5 9 7.5v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="talk-list" viewBox="0 0 24 24"><path d="M12 3C6.4 3 2 6.6 2 11c0 2.7 1.5 5 4 6.5L5 21l5-2.2 2 .2c5.6 0 10-3.6 10-8s-4.4-8-10-8Z"/><path class="dots" d="M7.5 11h.1m4.4 0h.1m4.4 0h.1"/></symbol>
     <symbol id="garden" viewBox="0 0 24 24"><path d="M12 21v-7C3 15 3 6 3 6s9-1 9 8c0-10 9-10 9-10s1 10-9 10"/></symbol>
     <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
@@ -37,7 +42,7 @@
   </svg>
   <main id="home" class="chat-app" data-view="detail">
     <section class="conversation-screen" id="rail" aria-label="聊天列表" inert>
-      <div class="conversation-scroll">
+      <div class="conversation-scroll" id="chat-list">
         <header class="list-header">
           <button class="circle-button" id="preferences" aria-label="接入设置"><svg><use href="#tune"/></svg></button>
           <h1>聊天列表</h1>
@@ -46,9 +51,24 @@
         <input type="search" id="filter" placeholder="搜索会话" aria-label="搜索会话">
         <nav class="group-tabs" id="tabs" aria-label="按分组筛选"></nav>
         <div class="conversation-card" id="chats"></div>
-        <button type="button" class="group-tab" id="garden-entry"><svg><use href="#garden"/></svg>兴趣花园</button>
-        <small id="privacy"><span>仅保存在本机</span></small>
+        <div id="wide-links" hidden>
+          <button type="button" class="group-tab" id="garden-entry"><svg><use href="#garden"/></svg>兴趣花园</button>
+          <small id="privacy"></small>
+        </div>
       </div>
+      <div class="conversation-scroll" id="home-page" hidden>
+        <header class="list-header"><h1>主页</h1></header>
+        <button type="button" data-module="garden" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#garden"/></svg>兴趣花园<svg aria-hidden="true"><use href="#prev"/></svg>
+        </button>
+        <button type="button" data-module="theme" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#theme"/></svg>统一外观<svg aria-hidden="true"><use href="#prev"/></svg>
+        </button>
+      </div>
+      <nav id="list-nav" aria-label="主导航" hidden>
+        <button type="button" data-page="chats" aria-controls="chat-list" aria-current="page"><svg aria-hidden="true"><use href="#talk-list"/></svg>聊天</button>
+        <button type="button" data-page="home" aria-controls="home-page"><svg aria-hidden="true"><use href="#house"/></svg>主页</button>
+      </nav>
     </section>
     <section id="room" class="detail-screen" aria-label="会话详情">
       <header class="detail-header-shell">
@@ -113,9 +133,254 @@
     </div>
   </div>
   <dialog id="panel" aria-labelledby="panel-title">
-    <header><h2 id="panel-title"></h2><button id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></header>
+    <header><button id="home-back" type="button" aria-label="返回主页"><svg aria-hidden="true"><use href="#prev"/></svg></button><h2 id="panel-title"></h2><button id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></header>
     <div id="content"></div>
   </dialog>
+<dialog class="chat-appearance-overlay" id="chat-appearance-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appearance-title">
+  <header class="appearance-topbar">
+    <button class="appearance-icon-button" id="appearance-close" type="button" aria-label="关闭外观设置">‹</button>
+    <div class="appearance-title"><strong id="appearance-title">聊天外观</strong><span id="appearance-scope-label">当前聊天</span></div>
+    <button class="appearance-undo" id="appearance-undo" type="button">保存预设</button>
+  </header>
+  <div class="appearance-scroll" id="appearance-scroll">
+    <div class="appearance-preview" id="appearance-preview" aria-label="外观即时预览">
+      <div class="appearance-preview-chrome top" aria-label="标题栏预览">
+        <span class="appearance-preview-header-avatars" aria-label="双方头像">
+          <span class="appearance-preview-header-avatar back" data-preview-header-avatar="self">我</span>
+          <span class="appearance-preview-header-avatar front" data-preview-header-avatar="peer">A</span>
+        </span>
+        <span class="appearance-preview-chrome-copy"><strong id="appearance-preview-header-name">联系人 A</strong><small>聊天预览</small></span>
+        <span class="appearance-preview-chrome-menu" aria-label="聊天菜单预览"><i></i><i></i><i></i></span>
+      </div>
+      <div class="appearance-interface-preview" data-interface-preview="outer">
+        <div class="interface-preview-heading"><strong id="interface-preview-title">主页</strong><span id="interface-preview-subtitle">外层页面</span></div>
+        <div class="interface-preview-card"><span id="interface-preview-card-title">兴趣花园</span><small id="interface-preview-card-description">花园手记</small></div>
+        <div class="interface-preview-card"><span id="interface-preview-other">统一外观</span><small>当前效果预览</small></div>
+      </div>
+      <div class="appearance-preview-thread" aria-label="消息与分组间距预览">
+        <div class="appearance-preview-message peer">
+          <span class="appearance-preview-avatar" data-preview-avatar="peer">A</span>
+          <div class="appearance-preview-bubble"><span id="appearance-preview-copy">周末去逛旧书市吧</span></div><time class="appearance-preview-time">11:03</time>
+        </div>
+        <div class="appearance-preview-message peer consecutive">
+          <span class="appearance-preview-avatar" aria-hidden="true">A</span>
+          <div class="appearance-preview-bubble">听说那边有不少旧画册。</div>
+        </div>
+        <div class="appearance-preview-message self group-start">
+          <div class="appearance-preview-bubble">好呀，一起去看看。</div>
+          <span class="appearance-preview-avatar" data-preview-avatar="self">我</span>
+        </div>
+      </div>
+      <div class="appearance-preview-chrome preview-input" aria-label="输入区预览">
+        <span class="appearance-preview-compose-voice" aria-label="切换语音预览"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="2" height="8" rx="1"/><rect x="6" y="2" width="2" height="12" rx="1"/><rect x="10" y="5" width="2" height="6" rx="1"/></svg></span>
+        <span class="appearance-preview-compose-input" aria-label="空输入框预览"></span>
+        <span class="appearance-preview-compose-plus" aria-label="打开工具预览">＋</span>
+        <span class="appearance-preview-compose-send" aria-label="发送预览"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h12M8 2l6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+    </div>
+
+    <div class="appearance-tabs" data-mode="conversation" role="tablist" aria-label="外观设置分类">
+      <button class="appearance-tab" id="appearance-tab-background" type="button" role="tab" aria-selected="true" aria-controls="appearance-section-background" data-appearance-tab="background" data-appearance-scope="conversation">背景</button>
+      <button class="appearance-tab" id="appearance-tab-interface" type="button" role="tab" aria-selected="false" aria-controls="appearance-section-interface" data-appearance-tab="interface" data-appearance-scope="global">界面背景</button>
+      <button class="appearance-tab" id="appearance-tab-text" type="button" role="tab" aria-selected="false" aria-controls="appearance-section-text" data-appearance-tab="text" data-appearance-scope="global">文字</button>
+      <button class="appearance-tab" id="appearance-tab-avatar" type="button" role="tab" aria-selected="false" aria-controls="appearance-section-avatar" data-appearance-tab="avatar" data-appearance-scope="conversation">头像</button>
+      <button class="appearance-tab" id="appearance-tab-bubble" type="button" role="tab" aria-selected="false" aria-controls="appearance-section-bubble" data-appearance-tab="bubble" data-appearance-scope="global">气泡</button>
+      <button class="appearance-tab" id="appearance-tab-chrome" type="button" role="tab" aria-selected="false" aria-controls="appearance-section-chrome" data-appearance-tab="chrome" data-appearance-scope="global">标题栏</button>
+    </div>
+    <div class="appearance-section-scroll appearance-tabs-enabled" id="appearance-section-scroll" tabindex="0" aria-label="当前分类设置">
+    <details class="appearance-panel-section is-active" id="appearance-section-background" data-appearance-section="background" data-appearance-scope="conversation" role="tabpanel" aria-labelledby="appearance-tab-background" open>
+      <summary>背景与清晰度</summary>
+      <div class="appearance-panel-body">
+        <div class="appearance-field"><div class="appearance-field-copy"><strong>背景图片</strong><small>保存在当前设备，预设同样只保存在本机</small></div><div class="appearance-control appearance-control-row"><label class="appearance-file-button" for="appearance-background-file">选择图片</label><input class="appearance-file-input" id="appearance-background-file" type="file" accept="image/jpeg,image/png,image/webp"><button class="appearance-clear-button" type="button" data-clear-appearance-asset="backgroundAssetId">移除</button></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-color">底色</label></div><div class="appearance-control"><input id="appearance-background-color" type="color" data-appearance-field="backgroundColor"></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-opacity">图片透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-background-opacity" type="range" min="0" max="1" step="0.01" data-appearance-field="backgroundOpacity"><output data-appearance-output="backgroundOpacity"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-blur">背景模糊度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-background-blur" type="range" min="0" max="24" step="1" data-appearance-field="backgroundBlur"><output data-appearance-output="backgroundBlur"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-brightness">亮度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-background-brightness" type="range" min="40" max="160" step="1" data-appearance-field="backgroundBrightness"><output data-appearance-output="backgroundBrightness"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-contrast">清晰度 / 对比</label><small>提高画面层次，不会凭空修复原图</small></div><div class="appearance-control appearance-control-row"><input id="appearance-background-contrast" type="range" min="50" max="170" step="1" data-appearance-field="backgroundContrast"><output data-appearance-output="backgroundContrast"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-saturation">饱和度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-background-saturation" type="range" min="0" max="180" step="1" data-appearance-field="backgroundSaturation"><output data-appearance-output="backgroundSaturation"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-background-position-button">图片位置与大小</label><small>进入取景页拖动、缩放</small></div><div class="appearance-control"><button class="appearance-position-button" id="appearance-background-position-button" type="button">调整取景<span id="appearance-background-position-summary">先选择一张背景图</span></button></div></div>
+      </div>
+    </details>
+
+    <details class="appearance-panel-section" id="appearance-section-interface" data-appearance-section="interface" data-appearance-scope="global" role="tabpanel" aria-labelledby="appearance-tab-interface" open>
+      <summary>界面背景</summary><div class="appearance-panel-body">
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interface-enabled">启用界面背景</label><small>同一张图，外层与组件内部各有一套效果</small></div><label class="appearance-switch"><input id="appearance-interface-enabled" type="checkbox" data-appearance-field="interfaceBackgroundEnabled"><span></span></label></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><strong>背景图片</strong><small>保存在当前设备，预设同样只保存在本机</small></div><div class="appearance-control appearance-control-row"><label class="appearance-file-button" for="appearance-interface-file">选择图片</label><input class="appearance-file-input" id="appearance-interface-file" type="file" accept="image/jpeg,image/png,image/webp"><button class="appearance-clear-button" type="button" data-clear-appearance-asset="interfaceBackgroundAssetId">移除</button></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><strong>构图</strong><small>缩放并拖动图片</small></div><button class="appearance-file-button" id="appearance-interface-position-button" type="button">调整位置与大小</button></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label>底色</label></div><div class="appearance-control"><input type="color" data-appearance-field="interfaceBackgroundColor" title="界面背景底色"></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceBackgroundBrightness">亮度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceBackgroundBrightness" aria-label="亮度" type="range" min="40" max="160" step="1" data-appearance-field="interfaceBackgroundBrightness"><output data-appearance-output="interfaceBackgroundBrightness"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceBackgroundContrast">对比度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceBackgroundContrast" aria-label="对比度" type="range" min="50" max="170" step="1" data-appearance-field="interfaceBackgroundContrast"><output data-appearance-output="interfaceBackgroundContrast"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceBackgroundSaturation">饱和度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceBackgroundSaturation" aria-label="饱和度" type="range" min="0" max="180" step="1" data-appearance-field="interfaceBackgroundSaturation"><output data-appearance-output="interfaceBackgroundSaturation"></output></div></div>
+<div class="interface-preview-switch" aria-label="界面层级"><button type="button" data-interface-preview-switch="outer" aria-pressed="true">外层</button><button type="button" data-interface-preview-switch="inner" aria-pressed="false">组件内部</button></div>
+<div class="appearance-bubble-side-card" data-interface-effects="outer"><div class="appearance-bubble-side-heading"><strong>外层</strong><span>主页、聊天列表</span></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceOuterImageOpacity">背景图片透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceOuterImageOpacity" aria-label="背景图片透明度" type="range" min="0" max="100" step="1" data-appearance-field="interfaceOuterImageOpacity" data-transparency><output data-appearance-output="interfaceOuterImageOpacity" data-transparency></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceOuterImageBlur">背景图片模糊</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceOuterImageBlur" aria-label="背景图片模糊" type="range" min="0" max="6" step="0.25" data-appearance-field="interfaceOuterImageBlur"><output data-appearance-output="interfaceOuterImageBlur"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceOuterPanelOpacity">卡片／面板透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceOuterPanelOpacity" aria-label="卡片／面板透明度" type="range" min="0" max="100" step="1" data-appearance-field="interfaceOuterPanelOpacity" data-transparency><output data-appearance-output="interfaceOuterPanelOpacity" data-transparency></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceOuterPanelBlur">卡片／面板模糊</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceOuterPanelBlur" aria-label="卡片／面板模糊" type="range" min="0" max="30" step="1" data-appearance-field="interfaceOuterPanelBlur"><output data-appearance-output="interfaceOuterPanelBlur"></output></div></div>
+</div>
+<div class="appearance-bubble-side-card" data-interface-effects="inner" hidden><div class="appearance-bubble-side-heading"><strong>组件内部</strong><span>兴趣花园、外观设置等，不含聊天</span></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceInnerImageOpacity">背景图片透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceInnerImageOpacity" aria-label="背景图片透明度" type="range" min="0" max="100" step="1" data-appearance-field="interfaceInnerImageOpacity" data-transparency><output data-appearance-output="interfaceInnerImageOpacity" data-transparency></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceInnerImageBlur">背景图片模糊</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceInnerImageBlur" aria-label="背景图片模糊" type="range" min="0" max="6" step="0.25" data-appearance-field="interfaceInnerImageBlur"><output data-appearance-output="interfaceInnerImageBlur"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceInnerPanelOpacity">卡片／面板透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceInnerPanelOpacity" aria-label="卡片／面板透明度" type="range" min="0" max="100" step="1" data-appearance-field="interfaceInnerPanelOpacity" data-transparency><output data-appearance-output="interfaceInnerPanelOpacity" data-transparency></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interfaceInnerPanelBlur">卡片／面板模糊</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interfaceInnerPanelBlur" aria-label="卡片／面板模糊" type="range" min="0" max="30" step="1" data-appearance-field="interfaceInnerPanelBlur"><output data-appearance-output="interfaceInnerPanelBlur"></output></div></div>
+</div>
+      </div>
+
+        <div class="appearance-bubble-side-card mobile-component-border-settings" data-mobile-only="true">
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interface-border-enabled">自定义组件边框</label><small>卡片、面板和导航，聊天气泡沿用各窗口设置</small></div><label class="appearance-switch"><input id="appearance-interface-border-enabled" type="checkbox" role="switch" data-appearance-field="interfaceBorderEnabled"><span></span></label></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interface-border-color">边框颜色</label></div><div class="appearance-control"><input id="appearance-interface-border-color" type="color" data-appearance-field="interfaceBorderColor" title="组件边框颜色"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interface-border-width">边框粗细</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interface-border-width" type="range" min="0" max="4" step="0.25" data-appearance-field="interfaceBorderWidth"><output data-appearance-output="interfaceBorderWidth"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-interface-border-opacity">边框不透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-interface-border-opacity" type="range" min="0" max="1" step="0.01" data-appearance-field="interfaceBorderOpacity"><output data-appearance-output="interfaceBorderOpacity"></output></div></div>
+        </div>
+</details>
+
+
+    <details class="appearance-panel-section" id="appearance-section-chrome" data-appearance-section="chrome" data-appearance-scope="global" role="tabpanel" aria-labelledby="appearance-tab-chrome" open>
+      <summary>标题栏与输入区</summary>
+      <div class="appearance-panel-body">
+        <div class="appearance-bubble-unify"><div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-sync-bubble">跟随我方气泡样式</label><small>完整继承材质、颜色、透明度和材质参数</small><span id="appearance-chrome-sync-status">标题栏样式独立设置</span></div><label class="appearance-switch"><input id="appearance-chrome-sync-bubble" type="checkbox" data-appearance-field="chromeSyncBubbleStyle"><span></span></label></div></div>
+        <div class="appearance-chrome-independent" data-chrome-independent>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-material">标题栏与输入区材质</label><small>继承时锁定类型，其余参数仍可继续微调</small></div><div class="appearance-control"><select id="appearance-chrome-material" data-appearance-field="chromeMaterial"><option value="original">原样</option><option value="frosted">磨砂</option><option value="glass">果冻</option><option value="clear-glass">玻璃</option></select></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-color">标题栏与输入区颜色</label></div><div class="appearance-control"><input id="appearance-chrome-color" type="color" data-appearance-field="chromeColor"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-opacity">标题栏与输入区透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-chrome-opacity" type="range" min="0.15" max="1" step="0.01" data-appearance-field="chromeOpacity"><output data-appearance-output="chromeOpacity"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-blur">标题栏与输入区磨砂程度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-chrome-blur" type="range" min="0" max="30" step="1" data-appearance-field="chromeBlur"><output data-appearance-output="chromeBlur"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-saturation">透过标题栏的饱和度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-chrome-saturation" type="range" min="50" max="200" step="1" data-appearance-field="chromeSaturation"><output data-appearance-output="chromeSaturation"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-border-mode">边框</label></div><div class="appearance-control"><select id="appearance-chrome-border-mode" data-appearance-field="chromeBorderMode"><option value="original">沿用材质</option><option value="custom">自定义</option><option value="none">无边框</option></select></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-border-color">边框颜色</label></div><div class="appearance-control"><input id="appearance-chrome-border-color" type="color" data-appearance-field="chromeBorderColor"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-border-width">边框宽度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-chrome-border-width" type="range" min="0" max="4" step="0.5" data-appearance-field="chromeBorderWidth"><output data-appearance-output="chromeBorderWidth"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-border-opacity">边框透明度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-chrome-border-opacity" type="range" min="0" max="1" step="0.01" data-appearance-field="chromeBorderOpacity"><output data-appearance-output="chromeBorderOpacity"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-chrome-shadow">阴影</label></div><div class="appearance-control"><select id="appearance-chrome-shadow" data-appearance-field="chromeShadow"><option value="original">沿用材质</option><option value="none">无阴影</option><option value="soft">柔和</option><option value="lifted">悬浮</option><option value="glow">微光</option></select></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>标题栏文字</label><small>颜色 / 字号 / 粗细</small></div><div class="appearance-control"><input type="color" data-appearance-field="chromeTitleColor" title="标题栏文字颜色"><div class="appearance-control-row" style="margin-top:6px"><input type="range" min="12" max="24" step="1" data-appearance-field="chromeTitleSize"><output data-appearance-output="chromeTitleSize"></output></div><div class="appearance-control-row" style="margin-top:6px"><input type="range" min="300" max="800" step="100" data-appearance-field="chromeTitleWeight"><output data-appearance-output="chromeTitleWeight"></output></div></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>标题栏与输入区图标</label><small>汉堡、语音、加号和发送按钮</small></div><div class="appearance-control"><input type="color" data-appearance-field="chromeIconColor" title="图标与发送按钮颜色"><div class="appearance-control-row" style="margin-top:6px"><input type="range" min="14" max="26" step="1" data-appearance-field="chromeIconSize"><output data-appearance-output="chromeIconSize"></output></div></div></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="appearance-panel-section" id="appearance-section-text" data-appearance-section="text" data-appearance-scope="global" role="tabpanel" aria-labelledby="appearance-tab-text" open>
+      <summary>字体与文字装饰</summary>
+      <div class="appearance-panel-body">
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-font-family">统一字体</label><small>气泡、界面、时间与标题栏共用</small></div><div class="appearance-control"><select id="appearance-font-family" data-appearance-field="fontFamily"><option value="serif">宋体</option><option value="system">系统黑体</option><option value="rounded">圆润字体</option><option value="mono">等宽字体</option></select></div></div>
+        <div class="appearance-bubble-side-card"><div class="appearance-bubble-side-heading"><strong>气泡文字</strong></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-font-size">字号</label></div><div class="appearance-control appearance-control-row"><input id="appearance-font-size" type="range" min="11" max="20" step="0.5" data-appearance-field="fontSize"><output data-appearance-output="fontSize"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-font-weight">文字粗细</label></div><div class="appearance-control appearance-control-row"><input id="appearance-font-weight" type="range" min="300" max="700" step="100" data-appearance-field="fontWeight"><output data-appearance-output="fontWeight"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-line-height">行间距</label></div><div class="appearance-control appearance-control-row"><input id="appearance-line-height" type="range" min="1.2" max="2" step="0.05" data-appearance-field="lineHeight"><output data-appearance-output="lineHeight"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-letter-spacing">字间距</label></div><div class="appearance-control appearance-control-row"><input id="appearance-letter-spacing" type="range" min="-0.5" max="4" step="0.1" data-appearance-field="letterSpacing"><output data-appearance-output="letterSpacing"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-text-shadow">文字装饰</label></div><div class="appearance-control"><select id="appearance-text-shadow" data-appearance-field="textShadow"><option value="none">无</option><option value="soft">柔和阴影</option><option value="glow">轻微发光</option></select></div></div>
+</div><div class="appearance-bubble-side-card"><div class="appearance-bubble-side-heading"><strong>界面文字</strong><span>页面标题、功能、导航与时间</span></div>
+<div class="appearance-field"><div class="appearance-field-copy"><strong>统一颜色</strong></div><div class="appearance-control appearance-control-row"><input aria-label="统一颜色" type="color" data-appearance-field="pageTextColor" ></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><strong>页面字号</strong></div><div class="appearance-control appearance-control-row"><input aria-label="页面字号" type="range" data-appearance-field="pageTextSize" min="11" max="20" step="1"><output data-appearance-output="pageTextSize"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><strong>时间字号</strong></div><div class="appearance-control appearance-control-row"><input aria-label="时间字号" type="range" data-appearance-field="timeSize" min="8" max="18" step="1"><output data-appearance-output="timeSize"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><strong>时间上下位置</strong></div><div class="appearance-control appearance-control-row"><input aria-label="时间上下位置" type="range" data-appearance-field="timeOffset" min="-20" max="20" step="1"><output data-appearance-output="timeOffset"></output></div></div>
+<div class="appearance-field"><div class="appearance-field-copy"><strong>显示时间</strong></div><label class="appearance-switch"><input aria-label="显示时间" type="checkbox" data-appearance-field="timeVisible"><span></span></label></div>
+</div>
+      </div>
+    </details>
+
+    <details class="appearance-panel-section" id="appearance-section-avatar" data-appearance-section="avatar" data-appearance-scope="conversation" role="tabpanel" aria-labelledby="appearance-tab-avatar" open>
+      <summary>消息头像</summary>
+      <div class="appearance-panel-body">
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-avatar-mode">消息旁头像</label></div><div class="appearance-control"><select id="appearance-avatar-mode" data-appearance-field="avatarMode"><option value="none">不显示</option><option value="both">双方显示</option><option value="peer">仅对方显示</option></select></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-avatar-size">头像大小</label></div><div class="appearance-control appearance-control-row"><input id="appearance-avatar-size" type="range" min="22" max="46" step="1" data-appearance-field="avatarSize"><output data-appearance-output="avatarSize"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-avatar-gap">头像与气泡间距</label></div><div class="appearance-control appearance-control-row"><input id="appearance-avatar-gap" type="range" min="2" max="20" step="1" data-appearance-field="avatarGap"><output data-appearance-output="avatarGap"></output></div></div>
+        <div class="appearance-field appearance-field--avatar-image"><div class="appearance-field-copy"><label>我的显示头像</label><small>本地图像，预设同样只保存在本机</small></div><div class="appearance-control"><div class="appearance-control-row"><label class="appearance-file-button" for="appearance-self-avatar-file">选择图像</label><input class="appearance-file-input" id="appearance-self-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><button class="appearance-file-button" type="button" data-appearance-crop-field="selfAvatarAssetId">调整</button></div></div></div>
+        <div class="appearance-field appearance-field--avatar-image"><div class="appearance-field-copy"><label>对方显示头像</label><small>未选择时使用该聊天原有头像</small></div><div class="appearance-control"><div class="appearance-control-row"><label class="appearance-file-button" for="appearance-peer-avatar-file">选择图像</label><input class="appearance-file-input" id="appearance-peer-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><button class="appearance-file-button" type="button" data-appearance-crop-field="peerAvatarAssetId">调整</button></div></div></div>
+      </div>
+    </details>
+
+    <details class="appearance-panel-section" id="appearance-section-bubble" data-appearance-section="bubble" data-appearance-scope="global" role="tabpanel" aria-labelledby="appearance-tab-bubble" open>
+      <summary>高级气泡与排版</summary>
+      <div class="appearance-panel-body">
+<div class="appearance-bubble-side-card" data-bubble-material-controls><div class="appearance-bubble-side-heading"><strong>材质</strong><span>双方共用</span></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-bubble-material">气泡材质</label></div><div class="appearance-control"><select id="appearance-bubble-material" data-appearance-field="bubbleMaterial"><option value="original">原样</option><option value="frosted">磨砂</option><option value="glass">果冻</option><option value="clear-glass">玻璃</option></select></div></div>
+<div class="appearance-field" ><div class="appearance-field-copy"><label>气泡透明度（双方统一）</label></div><div class="appearance-control appearance-control-row"><input aria-label="气泡透明度（双方统一）" type="range" min="0" max="85" step="1" data-appearance-field="selfBubbleOpacity" data-transparency><output data-appearance-output="selfBubbleOpacity" data-transparency></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-bubble-blur">背景模糊程度</label><small>模糊与透明度分别调整</small></div><div class="appearance-control appearance-control-row"><input id="appearance-bubble-blur" type="range" min="0" max="30" step="1" data-appearance-field="bubbleBlur"><output data-appearance-output="bubbleBlur"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-bubble-saturation">透过气泡的饱和度</label></div><div class="appearance-control appearance-control-row"><input id="appearance-bubble-saturation" type="range" min="50" max="200" step="1" data-appearance-field="bubbleSaturation"><output data-appearance-output="bubbleSaturation"></output></div></div>
+<div class="appearance-field" data-appearance-glass-only><div class="appearance-field-copy"><label>果冻高光</label></div><div class="appearance-control appearance-control-row"><input aria-label="果冻高光" type="range" min="0" max="100" step="1" data-appearance-field="bubbleGlassHighlight" ><output data-appearance-output="bubbleGlassHighlight" ></output></div></div>
+<div class="appearance-field" data-appearance-glass-only><div class="appearance-field-copy"><label>果冻厚度感</label></div><div class="appearance-control appearance-control-row"><input aria-label="果冻厚度感" type="range" min="0" max="100" step="1" data-appearance-field="bubbleGlassDepth" ><output data-appearance-output="bubbleGlassDepth" ></output></div></div>
+      </div>
+
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-message-gap">同组消息间距</label><small>同一个人连续发送的两条消息</small></div><div class="appearance-control appearance-control-row"><input id="appearance-message-gap" type="range" min="0" max="20" step="1" data-appearance-field="messageGap"><output data-appearance-output="messageGap"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-group-gap">新分组额外间距</label><small>换人或开启新一组时额外留白</small></div><div class="appearance-control appearance-control-row"><input id="appearance-group-gap" type="range" min="0" max="28" step="1" data-appearance-field="groupGap"><output data-appearance-output="groupGap"></output></div></div>
+        <div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-bubble-max-width">气泡最大宽度</label><small>最大可接近聊天区两侧安全边界</small></div><div class="appearance-control appearance-control-row"><input id="appearance-bubble-max-width" type="range" min="55" max="96" step="1" data-appearance-field="bubbleMaxWidth"><output data-appearance-output="bubbleMaxWidth"></output></div></div>
+        <div class="appearance-bubble-unify"><div class="appearance-field"><div class="appearance-field-copy"><label for="appearance-unified-bubble-style">统一双方气泡样式</label><small>开启后，对方气泡完整跟随我方设置</small></div><label class="appearance-switch"><input id="appearance-unified-bubble-style" type="checkbox" data-appearance-field="unifiedBubbleStyle"><span></span></label></div></div>
+        <div class="appearance-bubble-side-card" data-bubble-side="self">
+          <div class="appearance-bubble-side-heading"><strong>我方气泡</strong><span>统一时作为基准</span></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><strong>颜色</strong><small>气泡 / 文字</small></div><div class="appearance-control appearance-control-row"><input type="color" data-appearance-field="selfBubbleColor" title="我方气泡颜色"><input type="color" data-appearance-field="selfTextColor" title="我方文字颜色"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>形状</label></div><div class="appearance-control"><select data-appearance-field="selfTail"><option value="corner">上方尖角</option><option value="round">全圆角</option><option value="speech">上方对话尾巴</option></select></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>圆角</label></div><div class="appearance-control appearance-control-row"><input type="range" min="4" max="32" step="1" data-appearance-field="selfRadius"><output data-appearance-output="selfRadius"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>内边距</label><small>横向 / 纵向</small></div><div class="appearance-control appearance-control-row"><input type="range" min="6" max="26" step="1" data-appearance-field="selfPaddingX"><input type="range" min="4" max="20" step="1" data-appearance-field="selfPaddingY"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>边框</label><small>颜色 / 宽度 / 透明度</small></div><div class="appearance-control"><div class="appearance-control-row"><input type="color" data-appearance-field="selfBorderColor"><input type="range" min="0" max="4" step="0.5" data-appearance-field="selfBorderWidth"></div><input style="margin-top:6px" type="range" min="0" max="1" step="0.01" data-appearance-field="selfBorderOpacity"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>阴影</label></div><div class="appearance-control"><select data-appearance-field="selfShadow"><option value="none">无</option><option value="soft">柔和</option><option value="lifted">悬浮</option><option value="glow">微光</option></select></div></div>
+        </div>
+        <div class="appearance-bubble-side-card" data-bubble-side="peer">
+          <div class="appearance-bubble-side-heading"><strong>对方气泡</strong><span id="appearance-peer-style-status">可单独设置</span></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><strong>颜色</strong><small>气泡 / 文字</small></div><div class="appearance-control appearance-control-row"><input type="color" data-appearance-field="peerBubbleColor" title="对方气泡颜色"><input type="color" data-appearance-field="peerTextColor" title="对方文字颜色"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>形状</label></div><div class="appearance-control"><select data-appearance-field="peerTail"><option value="corner">上方尖角</option><option value="round">全圆角</option><option value="speech">上方对话尾巴</option></select></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>圆角</label></div><div class="appearance-control appearance-control-row"><input type="range" min="4" max="32" step="1" data-appearance-field="peerRadius"><output data-appearance-output="peerRadius"></output></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>内边距</label><small>横向 / 纵向</small></div><div class="appearance-control appearance-control-row"><input type="range" min="6" max="26" step="1" data-appearance-field="peerPaddingX"><input type="range" min="4" max="20" step="1" data-appearance-field="peerPaddingY"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>边框</label><small>颜色 / 宽度 / 透明度</small></div><div class="appearance-control"><div class="appearance-control-row"><input type="color" data-appearance-field="peerBorderColor"><input type="range" min="0" max="4" step="0.5" data-appearance-field="peerBorderWidth"></div><input style="margin-top:6px" type="range" min="0" max="1" step="0.01" data-appearance-field="peerBorderOpacity"></div></div>
+          <div class="appearance-field"><div class="appearance-field-copy"><label>阴影</label></div><div class="appearance-control"><select data-appearance-field="peerShadow"><option value="none">无</option><option value="soft">柔和</option><option value="lifted">悬浮</option><option value="glow">微光</option></select></div></div>
+        </div>
+      </div>
+    </details>
+    <p class="appearance-inline-note" id="appearance-inline-note">背景和头像只保存在当前设备，并且只影响当前聊天。</p>
+    <button class="appearance-inline-reset appearance-reset" id="appearance-reset" type="button">恢复默认外观</button>
+    </div>
+  </div>
+  <footer class="appearance-bottom-bar">
+    <p id="appearance-save-feedback" role="alert" aria-live="assertive" aria-atomic="true" hidden></p>
+    <button class="appearance-cancel" id="appearance-cancel" type="button">取消</button>
+    <button class="appearance-save" id="appearance-save" type="button">保存</button>
+  </footer>
+  <section class="appearance-choice-sheet" id="appearance-choice-sheet" tabindex="-1" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appearance-choice-title">
+    <div class="appearance-choice-card">
+      <header class="appearance-choice-head"><strong id="appearance-choice-title">选择</strong><button class="appearance-choice-close" id="appearance-choice-close" type="button" aria-label="关闭选择抽屉">×</button></header>
+      <div class="appearance-choice-options" id="appearance-choice-options"></div>
+    </div>
+  </section>
+  <section class="appearance-color-sheet" id="appearance-color-sheet" tabindex="-1" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appearance-color-title">
+    <div class="appearance-color-card">
+      <header class="appearance-color-head"><strong id="appearance-color-title">选择颜色</strong><span class="appearance-color-value" id="appearance-color-value">#000000</span></header>
+      <div class="appearance-color-body">
+        <div class="appearance-color-plane" id="appearance-color-plane" tabindex="0" aria-label="颜色明暗与饱和度"><span class="appearance-color-plane-pointer" id="appearance-color-plane-pointer"></span></div>
+        <input class="appearance-color-hue" id="appearance-color-hue" type="range" min="0" max="359" step="1" value="0" aria-label="色相">
+        <div class="appearance-color-hex-row"><span class="appearance-color-preview" id="appearance-color-preview" aria-hidden="true"></span><input class="appearance-color-hex" id="appearance-color-hex" type="text" inputmode="text" maxlength="7" autocomplete="off" spellcheck="false" aria-label="十六进制颜色"></div>
+        <div class="appearance-color-presets" aria-label="常用颜色">
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#000000" style="background:#000000" aria-label="黑色"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#ffffff" style="background:#ffffff" aria-label="白色"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#6b4f8a" style="background:#6b4f8a" aria-label="柔紫"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#c45f7a" style="background:#c45f7a" aria-label="蔷薇"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#d79b52" style="background:#d79b52" aria-label="琥珀"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#5b8f81" style="background:#5b8f81" aria-label="青绿"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#5f78ad" style="background:#5f78ad" aria-label="雾蓝"></button>
+          <button class="appearance-color-preset" type="button" data-appearance-color-preset="#7b7068" style="background:#7b7068" aria-label="暖灰"></button>
+        </div>
+      </div>
+      <footer class="appearance-color-actions"><button class="appearance-color-cancel" id="appearance-color-cancel" type="button">取消</button><button class="appearance-color-confirm" id="appearance-color-confirm" type="button">确认</button></footer>
+    </div>
+  </section>
+  <section class="appearance-cropper" id="appearance-background-cropper" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appearance-cropper-title" tabindex="-1">
+    <header class="appearance-cropper-topbar">
+      <button id="appearance-cropper-cancel" type="button">取消</button>
+      <div class="appearance-cropper-title"><strong id="appearance-cropper-title">调整背景</strong><span id="appearance-cropper-scope">聊天可视范围</span></div>
+      <button id="appearance-cropper-done" type="button">完成</button>
+    </header>
+    <div class="appearance-cropper-stage">
+      <div class="appearance-cropper-frame" id="appearance-cropper-frame" aria-label="拖动图片调整位置">
+        <img id="appearance-cropper-image" alt="待调整的聊天背景">
+      </div>
+    </div>
+    <footer class="appearance-cropper-controls">
+      <div class="appearance-cropper-hint" id="appearance-cropper-hint">拖动调整位置 · 双指或滑杆缩放</div>
+      <div class="appearance-cropper-zoom">
+        <span aria-hidden="true">−</span>
+        <input id="appearance-cropper-zoom" type="range" min="1" max="4" step="0.01" aria-label="背景缩放">
+        <output id="appearance-cropper-zoom-output">100%</output>
+        <button class="appearance-cropper-reset" id="appearance-cropper-reset" type="button">还原</button>
+      </div>
+    </footer>
+  </section>
+</dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>请启用 JavaScript 后重新打开。</noscript>
 </body>

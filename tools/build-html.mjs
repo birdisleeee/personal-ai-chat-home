@@ -11,6 +11,7 @@ assert(out?.endsWith('.html'), 'node tools/build-html.mjs <new-file.html>');
 const scripts = [];
 const html = read('index.html')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n' + read('style.css') + '</style>')
+  .replace('<link rel="stylesheet" href="mobile.css">', () => '<style>\n' + read('mobile.css') + '</style>')
   .replace(/<script defer src="([a-z]+\.js)"><\/script>/g, (_, file) => {
     scripts.push(file);
     return '';
@@ -20,7 +21,7 @@ const html = read('index.html')
     assert(!/<\/script/i.test(code), 'unexpected closing script tag');
     return '<script>\n' + code + '\n</script>';
   }).join('\n') + '\n</body>');
-assert.deepEqual(scripts, ['config.js', 'store.js', 'extras.js','voice.js','bubbles.js','library.js','appearance.js','media.js','delivery.js', 'app.js']);
+assert.deepEqual(scripts, ['config.js', 'store.js', 'extras.js','voice.js','bubbles.js','library.js','appearance.js','media.js','delivery.js','companion.js','mobile.js', 'app.js']);
 assert(html.includes('<style>') && !html.includes('src="'));
 fs.writeFileSync(out, html + '\n<!--\n' + read('../LICENSE') + '\n-->\n', { flag: 'wx' });
 console.log('Created ' + out);

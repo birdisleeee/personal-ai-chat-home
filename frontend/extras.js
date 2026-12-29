@@ -1,5 +1,5 @@
 'use strict';
-window.chatTools = function ({ node, button, content, show, panel, toast, currentChat, change, uid, preferences, savePreferences, speechChanged, readLocal, writeLocal }) {
+window.chatTools = function ({ exportStyle, companionSettings, node, button, content, show, panel, toast, currentChat, change, uid, preferences, savePreferences, speechChanged, readLocal, writeLocal }) {
   const native = window.AndroidHome;
   const enabled = Boolean(native || window.chatHomeBridge) && !window.ChatHomeConfig.reply;
   const callbacks = new Map();
@@ -82,11 +82,12 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     show('设置',true);
     const split = field(content,'空行分段发送',readLocal('split')!=='off','checkbox');
     split.onchange = () => writeLocal('split',split.checked?'on':'off');
-    content.append(node('small','点 → 暂存，可以继续输入。点 ✓ 整轮只请求一次。开启后，空行也会分泡。'));
+    content.append(node('small','点 → 暂存，可以继续输入。点 ✓ 后整轮一起发送。开启后，空行也会分泡。'));
     if (!enabled) {
       content.append(node('p','此版本仅用本机记录。请安装 APK 或启动随包服务，在这里配置接入。','hint'));
       return;
     }
+    companionSettings();
     const select = node('select'), fields = node('div',undefined,'fields');
     select.setAttribute('aria-label','接入方式');
     for (const [key,label] of Object.entries(labels)) select.add(new Option(label,key));
@@ -113,7 +114,7 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
         if (mode!=='local' && !url.value.trim()) throw new Error('url');
         await call('configure',{mode,limit:Number(limit?.value||0),url:url?.value.trim(),model:model?.value.trim(),key:key?.value.trim(),clear:clear?.checked});
         location.reload();
-      },'primary'),node('small','更换服务或模型会关闭花园定时，保留本机聊天。仅保存当前接入。'));
+      },'primary'),node('small','更换服务或模型会关闭聊天辅助和花园定时，保留本机聊天。仅保存当前接入。'));
       if (same && mode!=='local') {
         fields.append(action('测试已保存的连接',async () => {
           await call('test'); toast('已收到测试回复');
@@ -131,23 +132,26 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     speechSettings(focusSpeech===true);
     if (native) content.append(node('small','手机请填可访问的 HTTPS 地址。127.0.0.1 指手机自身。'));
   }
-  async function garden() {
-    show('兴趣花园',true);
+  async function garden(host=content,saved=()=>{}) {
+    if(host===content)show('兴趣花园',true);
+    else host.replaceChildren();
+    const active=()=>host===content ? panel.open && document.getElementById('panel-title').textContent==='兴趣花园' : host.isConnected;
+    const refresh=async()=>{saved();if(active())await garden(host,saved);};
     const g = enabled ? await call('garden') : JSON.parse(readLocal('garden') || '{"entries":[]}');
-    if (!panel.open || document.getElementById('panel-title').textContent!=='兴趣花园') return;
+    if (!active()) return;
     const remote = enabled && config.mode!=='local';
-    const topic = field(content,'当前主题',g.topic||'','text','例如，阳台种植');
+    const topic = field(host,'当前主题',g.topic||'','text','例如，阳台种植');
     topic.maxLength = 200;
-    const note = field(content,'手记','','textarea','写下一个发现或一次尝试…');
+    const note = field(host,'手记','','textarea','写下一个发现或一次尝试…');
     note.maxLength = 4000;
     let time,auto;
     if (remote) {
-      auto = field(content,'每天自动探索',!!g.at,'checkbox');
-      time = field(content,'当地时间',g.at||'09:00','time'); time.disabled = !auto.checked;
+      auto = field(host,'每天自动探索',!!g.at,'checkbox');
+      time = field(host,'当地时间',g.at||'09:00','time'); time.disabled = !auto.checked;
       auto.onchange = () => {time.disabled=!auto.checked;};
-      content.append(node('small','仅将主题发给当前接入，手记和聊天不发送。过了设定时间开启，当天也会尝试一次，调用可能计费。'+
+      host.append(node('small','仅将主题发给当前接入，手记和聊天不发送。过了设定时间开启，当天也会尝试一次，调用可能计费。'+
         (native?'安卓系统可能延后任务，强行停止应用后需重新打开。':'需保持电脑服务运行，关掉网页也能执行。')));
-    } else content.append(node('small','手记随时可写。配置聊天服务后，可手动或每天生成一次探索建议。'));
+    } else host.append(node('small','手记随时可写。配置聊天服务后，可手动或每天生成一次探索建议。'));
     const save = async (remove) => {
       const args = {version:g.rev,topic:topic.value.trim(),at:auto?.checked?time.value:'',note:note.value.trim(),remove};
       if (auto?.checked && (!args.topic || !args.at)) throw new Error('garden');
@@ -159,17 +163,18 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
         writeLocal('garden',JSON.stringify(g));
       }
     };
-    if (g.running) content.append(node('p','正在探索，请稍后重新打开。'));
+    if (g.running) host.append(node('p','正在探索，请稍后重新打开。'));
     else {
-      content.append(action('保存花园',async () => {await save(); await garden();toast('已保存');},'primary'));
-      if (remote) content.append(action('保存并探索一次',async () => {
+      host.append(action('保存花园',async () => {await save(); await refresh();if(active())toast('已保存');},'primary'));
+      if (remote) host.append(action('保存并探索一次',async () => {
         if (!topic.value.trim()) return toast('请先填写主题');
         await save();
-        content.replaceChildren(node('p','正在探索…'));
+        saved();
+        if(active())host.replaceChildren(node('p','正在探索…'));
         await call('explore');
-        if (panel.open && document.getElementById('panel-title').textContent==='兴趣花园') await garden();
+        await refresh();
       }));
-      if (g.issue) content.append(node('small',g.issue,'danger'));
+      if (g.issue) host.append(node('small',g.issue,'danger'));
     }
     for (const [index,entry] of g.entries.entries()) {
       const line = node('article');
@@ -178,10 +183,10 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
         if (confirm('删除这条记录？')) {
           if (enabled) await call('saveGarden',{version:g.rev,topic:g.topic,at:g.at,remove:index});
           else {g.entries.splice(index,1);writeLocal('garden',JSON.stringify(g));}
-          await garden();
+          await refresh();
         }
       },'danger'));
-      content.append(line);
+      host.append(line);
     }
   }
   const {customize,effective}=window.chatAppearance({node,button,field,action,content,panel,toast,change,preferences,savePreferences,uid});
@@ -223,7 +228,7 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
   async function screenshot(chat,items,{save,silent=false,wallpaper=false}={}) {
     if (!items.length || items.length>60) return toast('一次可选 1 至 60 条消息');
     const canvas = node('canvas'), ctx = canvas.getContext('2d');
-    const css = getComputedStyle(document.body), style = effective(chat);
+    const css = getComputedStyle(document.body), style = exportStyle?.(chat) ?? effective(chat);
     const theme = k=>css.getPropertyValue(k).trim();
     const font = (style.size||17)+'px sans-serif';
     const line = (style.size||17)*1.55;
@@ -256,9 +261,9 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
       draw.push(async ()=>{
         ctx.fillStyle = color;
         ctx.beginPath();
-        const r=style.radius??16;
+        const r=(mine?style.selfRadius:style.peerRadius)??style.radius??16;
         ctx.roundRect(x,top,w+28,h+22,[r,r,mine?4:r,mine?r:4]); ctx.fill();
-        ctx.fillStyle = ink(color); ctx.font=font;
+        ctx.fillStyle = (mine?style.selfInk:style.peerInk)||ink(color); ctx.font=font;
         if (image) {
           const bitmap = await createImageBitmap(m.blob);
           ctx.drawImage(bitmap,x+14,top+11,w,h);bitmap.close();
@@ -274,11 +279,11 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     canvas.width=860; canvas.height=Math.ceil(y*2); ctx.scale(2,2);
     const background = style.bg||theme('--color-bg');
     ctx.fillStyle=background;ctx.fillRect(0,0,430,y);
-    if(wallpaper && style.wallpaper) {
-      const bitmap=await createImageBitmap(style.wallpaper);
+    if(wallpaper && (style.crop || style.wallpaper)) {
+      const bitmap=style.crop?await style.crop():await createImageBitmap(style.wallpaper);
       const height=430*bitmap.height/bitmap.width;
       for(let top=0;top<y;top+=height)ctx.drawImage(bitmap,0,top,430,height);
-      bitmap.close();ctx.fillStyle=background+'88';ctx.fillRect(0,0,430,y);
+      bitmap.close?.();ctx.fillStyle=background+'88';ctx.fillRect(0,0,430,y);
     }
     ctx.textBaseline='middle';ctx.font='bold 20px sans-serif';ctx.fillStyle=ink(background);
     ctx.fillText(chat.name,22,35,380);
@@ -289,11 +294,11 @@ window.chatTools = function ({ node, button, content, show, panel, toast, curren
     if(currentChat().id!==chat.id)return;
     show('聊天截图');
     content.append(canvas,node('small',wallpaper?'仅包含所选消息和当前壁纸':'只包含所选消息，隐藏壁纸。'),download(blob,'保存长图','chat.png'));
-    if(style.wallpaper)content.append(action(wallpaper?'隐藏壁纸':'显示壁纸',()=>screenshot(chat,items,{save,wallpaper:!wallpaper})));
+    if(style.crop || style.wallpaper)content.append(action(wallpaper?'隐藏壁纸':'显示壁纸',()=>screenshot(chat,items,{save,wallpaper:!wallpaper})));
     if(save)content.append(action('收入小录',()=>save(blob),'primary'));
   }
-  return {enabled,call,settings,customize,paint,screenshot,download,dataURL,
-    garden:()=>garden().catch(problem),native:!!native,
+  return {enabled,call,settings,customize,effective,paint,screenshot,download,dataURL,
+    garden:(host,saved)=>garden(host,saved).catch(problem),native:!!native,
     get config(){return config;},get label(){return labels[config.mode];},
     async init(){if(enabled) config=await call('settings');}
   };

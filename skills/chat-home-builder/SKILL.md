@@ -32,6 +32,7 @@ node scripts/create-project.mjs /path/to/new-chat-home
 
 ```sh
 node frontend/check.mjs
+node frontend/assist-check.mjs
 node tools/check-reference.mjs
 node frontend/serve.mjs
 ```
@@ -52,6 +53,8 @@ node frontend/serve.mjs
 持续推进到用户指定的目标层级；不要仅因 M0 或参考检查完成而结束整个应用搭建任务。真正缺少信息或服务授权时，保留现场并具体说明下一步依赖。
 
 ## 实施时保留的关键区分
+
+- 用户选用聊天辅助时，按项目内 `frontend/README.md` 的示例区分主请求、译写和两次跟进判断。三项默认关闭。单独配置的译写服务只收提示词和上游材料。自动联想只用同一会话、同一接入已发出的旧记录。验证取消后不投递旧任务，并说明上游费用和设备调度限制。
 
 稳定输入 ID 用于核对一次意图；turnId 表示处理轮次；partIndex 表示同角色同轮片段；serverSeq 表示聊天历史顺序。备注、分组、页面刷新不改变 Agent 身份或会话。
 

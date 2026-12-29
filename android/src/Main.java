@@ -51,7 +51,7 @@ public final class Main extends Activity {
             }
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r) {
                 String url=r.getUrl().toString(),name=url.equals(ORIGIN)?"index.html":url.startsWith(ORIGIN)?url.substring(ORIGIN.length()):"";
-                if (Arrays.asList("index.html","config.js","store.js","extras.js","voice.js","bubbles.js","library.js","appearance.js","media.js","delivery.js","app.js","style.css").contains(name)) {
+                if (Arrays.asList("index.html","config.js","store.js","extras.js","voice.js","bubbles.js","library.js","appearance.js","media.js","delivery.js","companion.js","mobile.js","mobile.css","app.js","style.css").contains(name)) {
                     String type=name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":"text/javascript";
                     try {
                         HashMap<String,String> h=new HashMap<>();
@@ -176,7 +176,7 @@ public final class Main extends Activity {
         }
     }
     public void onBackPressed() {
-        web.evaluateJavascript("(function(){var d=document.querySelector('.crop-dialog[open]')||document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",
+        web.evaluateJavascript("(function(){var a=document.querySelector('#chat-appearance-overlay[open]');if(a){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));return true;}var d=document.querySelector('.crop-dialog[open]')||document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",
           r->{if(!"true".equals(r))moveTaskToBack(true);});
     }
     protected void onDestroy() {

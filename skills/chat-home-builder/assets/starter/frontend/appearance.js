@@ -4,11 +4,12 @@ window.chatAppearance=function({node,button,field,action,content,panel,toast,cha
   function effective(chat) {
     return {...preferences().theme,...chat.custom};
   }
-  function customize(chat,global) {
+  function customize(chat,global,host=content,saved=()=>{}) {
+    const finish=()=>{saved();if(host.isConnected)panel.close();};
     const custom=global?preferences().theme||{}:effective(chat);
     const fields=node('div',undefined,'fields');
     const drafts=new Map(),crops=new Map();
-    content.append(node('small',global?'作为所有聊天的基础样式。各聊天的单独设置优先。':'仅影响当前会话。点图片可重新调整范围。'),fields);
+    host.append(node('small',global?'作为所有聊天的基础样式。各聊天的单独设置优先。':'仅影响当前会话。点图片可重新调整范围。'),fields);
     let editing=false;
     function picture(key,label,round) {
       const container=node('div',undefined,'image-field');
@@ -74,12 +75,12 @@ window.chatAppearance=function({node,button,field,action,content,panel,toast,cha
       for(const [key,blob] of crops)next[key]=key==='wallpaper'?blob:blob?{blob,id:uid()}:null;
       if(global)await savePreferences({theme:next});
       else await change(chat.id,c=>{c.custom=next;});
-      panel.close();
+      finish();
     },'primary');
-    content.append(apply,action(global?'恢复统一外观默认':'恢复默认外观',async()=>{
+    host.append(apply,action(global?'恢复统一外观默认':'恢复默认外观',async()=>{
       if(global)await savePreferences({theme:{}});
       else await change(chat.id,c=>{delete c.custom;});
-      panel.close();
+      finish();
     }));
   }
   async function crop(file,round,title) {

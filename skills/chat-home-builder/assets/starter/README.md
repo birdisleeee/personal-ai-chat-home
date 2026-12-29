@@ -8,6 +8,7 @@
 
 ```sh
 node frontend/check.mjs
+node frontend/assist-check.mjs
 node tools/check-reference.mjs
 node frontend/serve.mjs
 ```

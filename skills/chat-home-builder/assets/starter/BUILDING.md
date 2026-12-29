@@ -4,7 +4,7 @@
 
 安卓安装 APK，Windows 完整解压免安装包后双击 `start.cmd`。在右上菜单的「设置」选择接入方式，保存后测试。详见[接入说明与 Webhook 示例](frontend/README.md)和[安卓构建](android/README.md)。
 
-验收时分别输入两段并各点一次 →，刷新确认两段仍在，空输入点 ✓，确认只产生一次请求，长按多选保存长图。新建会话设置壁纸，回到原会话核对外观。测试图片只留本机与明确上传两种选择。按[接入说明](frontend/README.md#附件和插话)检查多图、文件记录和插话。桌面可运行 `node tools/check-workflows.mjs` 验证模拟接入。在花园里保存一条手记，再单独打开定时，核对一次调用只携带主题与提示。关闭自动探索后确认不再增加任务。
+验收时分别输入两段并各点一次 →，刷新确认两段仍在，空输入点 ✓，确认只产生一次主聊天请求，长按多选保存长图。手机端在「主页 → 统一外观」调整图标，保存并刷新。新建会话，点双头像选择壁纸、调整气泡并存一份本机预设，回到原会话核对图标共享、壁纸和气泡独立。测试图片只留本机与明确上传两种选择。按[接入说明](frontend/README.md#附件和插话)检查多图、文件记录和插话。桌面可在项目根目录运行 `node frontend/check.mjs` 与 `node frontend/assist-check.mjs` 验证模拟接入。完整源码仓库另附 `node tools/check-workflows.mjs`，运行前需安装 Playwright 和 Chromium。在花园里保存一条手记，再单独打开定时，核对一次调用只携带主题与提示。关闭自动探索后确认不再增加任务。
 
 ## 先选最短路径
 
@@ -24,6 +24,10 @@
 2. 在 [style.css](frontend/style.css) 调整 `--ink` 和 `--canvas`，同时检查文字与背景的对比度。新建第二个聊天，修改它的外观，回到第一个确认互不影响。
 3. 需要远端回复时，在 [前端说明](frontend/README.md) 选一种接入。普通文本按空行分段，结构化数组严格按返回顺序渲染。Webhook 可以按协议返回媒体段，自定义回调可以传入 Blob。浏览器端不保存模型密钥。
 4. 需要跨设备、可靠重试或完整 Agent 会话时，按 M1 至 M5 补服务端。保留原页面，把聊天快照替换为服务端历史和事件归并后的投影。不要直接给本机消息补造 `serverSeq`。
+
+## 检查可选的聊天辅助
+
+接入成功后，按[聊天辅助](frontend/README.md#聊天辅助)分别测试三项。先用带 `reasoning_summary` 的同步回复试译写，切换独立服务并修改提示词，确认该服务收到的只有提示词和材料。去掉字段后，主回复仍应正常且不额外译写。用另一个会话和 20 条以上的历史验证联想范围。让测试服务先返回等待，再返回发送或关闭，检查到期前取消、重启、断网恢复和重复送达。记录使用的模拟服务与实际接入，分别说明结果。
 
 ## 用三组操作验收
 
@@ -50,6 +54,7 @@
 node skills/chat-home-builder/scripts/create-project.mjs ../my-chat-home
 cd ../my-chat-home
 node frontend/check.mjs
+node frontend/assist-check.mjs
 node tools/check-reference.mjs
 node frontend/serve.mjs
 ```

@@ -4,7 +4,7 @@
 
 给自己的 Agent 搭一个日常聊天的「家」。装到安卓手机上，或在电脑里解压运行。聊天界面、接入服务、兴趣花园和搭建说明都在这个仓库里。
 
-**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.6.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.6.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.6.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.6.0/Chat-Home.html)
+**[下载安卓 APK](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.apk)**　·　**[下载 Windows x64 免安装包](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-Windows-x64.zip)**　·　[前后端源码 ZIP](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home-frontend.zip)　·　[单文件离线体验](https://github.com/birdisleeee/personal-ai-chat-home/releases/download/v0.7.0/Chat-Home.html)
 
 ## 第一次打开
 
@@ -18,12 +18,13 @@
 
 ## 聊天里可以做什么
 
+- **聊天辅助**　可在设置里用当前模型、独立 API 或 Agent 译写上游提供的思考摘要，编辑提示词或恢复默认。自动联想从本会话的旧消息找相关片段。自主跟踪让当前模型判断是否需要稍后再问。三项默认关闭，开启后可能增加用量。详见[配置与示例](frontend/README.md#聊天辅助)。请使用 APK 或带服务的版本，单文件 HTML 只提供离线体验。
 - **聊天和记录**　创建空组、调整成员、恢复原名，按日期或文字查找聊天。长按多选可复制、保存长图或收入小录。小录保留当时的片段和原消息入口。右上抽屉里的「当前信息窗口」显示接入返回的用量与剩余比例。
-- **分段消息**　输入时用空行分泡，只发起一次请求。回复可按空行展示，Webhook 可指定语义顺序，穿插文字、图片、语音和表情。支持原位编辑、排队、表格、代码和引用。
+- **分段消息**　输入时用空行分泡，整轮发起一次主聊天请求。回复可按空行展示，Webhook 可指定语义顺序，穿插文字、图片、语音和表情。支持原位编辑、排队、表格、代码和引用。
 - **图片、表情与文件**　多选或粘贴图片，查看相册和文件记录，给表情写说明、批量下架。看图需要视觉服务。文件传送、共享表情说明和插话需要[支持这些字段的接入](frontend/README.md#附件和插话)。
 - **按住说话**　左滑取消，右滑转文字，松手先放入待发送区。可试听或修改文字，点 ✓ 提交。长按语音气泡可在原声下方展开文字、复制或多选。录音默认只留本机，安卓和桌面服务可在「设置 → 语音转文字」[配置独立接口](frontend/README.md#语音转文字)。
-- **自定义美化**　默认沿用[原聊天模板](templates/chat-layout/README.md)的中性灰白。可设统一外观，再为单个聊天调整双头像、壁纸、背景、气泡、磨砂、透明度、字号和圆角。头像和壁纸可拖动缩放、反复裁剪。
-- **兴趣花园**　返回聊天列表，在会话卡片外打开，直接写手记。接入后可以探索一次或开启每天探索。只发送主题，手机系统或电脑服务负责调度，生成结果保存在花园。
+- **自定义美化**　默认沿用[原聊天模板](templates/chat-layout/README.md)的中性灰白。在手机底栏点「主页 → 统一外观」，设置界面背景、图标和文字。点聊天里的双头像或「当前聊天外观」，单独调整背景、头像、气泡、标题栏和文字。支持实时预览、拖动裁图和本机预设。
+- **兴趣花园**　返回聊天列表，点手机底栏「主页」里的「兴趣花园」就能写手记。接入后可以探索一次或开启每天探索。只发送主题，手机系统或电脑服务负责调度，生成结果保存在花园。
 
 记录保存在当前设备的应用或浏览器里。手机与电脑各自独立。安卓支持同步 Webhook，电脑还可接异步回调和主动推送。详见[接入与隐私说明](frontend/README.md)、[安卓构建](android/README.md)和[功能范围](BUILD_STATUS.md)。
 
